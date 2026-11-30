@@ -33,9 +33,8 @@ export const ContactInfoSection = () => {
     phone: "aba.virtual",
     email: "contact@abavirtual.net",
     address: "http://www.linkedin.com/in/faiza-faizan-b-s-qasp-s-509b03206",
-    area: "Media Town",
     city: "Islamabad",
-    zipCode: "44000",
+    country: "Pakistan",
     // Pakistani mobile 0318 0580948, in international format.
     contactPhone: "+92 318 0580948",
   };
@@ -178,7 +177,7 @@ export const ContactInfoSection = () => {
                 <LocationOn sx={{ color: "white" }} />
               </ListItemAvatar>
               <ListItemText className="text-white">
-                {contactInfo.area}, {contactInfo.city}, {contactInfo.zipCode}
+                {contactInfo.city}, {contactInfo.country}
               </ListItemText>
             </ListItem>
             <ListItem>

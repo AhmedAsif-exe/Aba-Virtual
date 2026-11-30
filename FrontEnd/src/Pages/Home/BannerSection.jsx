@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import bannerImage from "Assets/Images/between_worlds.jpg";
+import ServicesCarousel from "./Services/ServicesCarousel";
 
 const AUDIENCES = ["Parents & caregivers", "Behavior technicians", "ABA supervisors"];
 
@@ -92,6 +93,11 @@ export default function BannerSection() {
             </ul>
           </div>
         </div>
+      </div>
+      {/* The services, inside the hero so they're the first thing below
+          the introduction, on the hero's own light background. */}
+      <div className="section relative mt-12 t:mt-14">
+        <ServicesCarousel />
       </div>
     </section>
   );

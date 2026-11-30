@@ -100,7 +100,7 @@ export default function Footer() {
               portal for ABA supervisors and their supervisees.
             </p>
             <address className="mt-5 space-y-1 text-[14px] not-italic text-white/70">
-              <div>Media Town, Islamabad 44000, Pakistan</div>
+              <div>Islamabad, Pakistan</div>
               <div>
                 <a href={`tel:${PHONE.replace(/\s/g, "")}`} className={linkClass}>
                   {PHONE}
