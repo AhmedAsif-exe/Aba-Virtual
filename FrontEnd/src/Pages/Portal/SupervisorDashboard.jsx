@@ -137,6 +137,9 @@ export default function SupervisorDashboard() {
             <Button variant="outlined" onClick={handleShare}>
               Share access
             </Button>
+            <Button variant="outlined" onClick={() => navigate("/portal/reports")}>
+              Observation reports
+            </Button>
             <Button variant="outlined" onClick={() => navigate("/portal/boards")}>
               Manage boards
             </Button>

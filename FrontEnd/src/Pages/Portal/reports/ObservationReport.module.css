@@ -1,0 +1,278 @@
+/* The Observation Supervision Report, styled like the client's Word
+   template: Times New Roman, navy title with a rule, numbered section bars
+   (#4B9ABB; section 2 navy #1F3864), grey label cells, ruled comment boxes,
+   the orange signature row and the confidentiality footer. Shown as two
+   sheets of paper, the template's two pages; printed one per page. */
+
+.sheets {
+  display: grid;
+  gap: 24px;
+  justify-items: center;
+}
+
+.sheet {
+  --navy: #1f3864;
+  --blue: #4b9abb;
+  --orange: #ec5923;
+  --rule: #bfbfbf;
+  --label: #f2f2f2;
+  --muted: #555555;
+  width: 100%;
+  max-width: 816px; /* 8.5in */
+  background: #fff;
+  color: #000;
+  font-family: "Times New Roman", Times, serif;
+  font-size: 16px;
+  line-height: 1.35;
+  box-shadow: 0 1px 2px rgba(4, 37, 57, 0.08), 0 8px 24px -8px rgba(4, 37, 57, 0.18);
+  border: 1px solid #e6edf2;
+  border-radius: 4px;
+  padding: 28px 72px 20px; /* 0.75in sides */
+  display: flex;
+  flex-direction: column;
+  min-height: 1056px; /* 11in */
+}
+@media (max-width: 760px) {
+  .sheet {
+    padding: 18px 16px 14px;
+    min-height: 0;
+  }
+}
+
+.sheetBody {
+  flex: 1;
+}
+
+.contact {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  margin-bottom: 18px;
+}
+
+.title {
+  margin: 0;
+  text-align: center;
+  color: var(--navy);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  font-family: inherit;
+}
+.subtitle {
+  margin: 2px 0 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+  padding-bottom: 6px;
+  border-bottom: 2px solid var(--navy);
+}
+
+.bar {
+  margin: 22px 0 8px;
+  background: var(--blue);
+  color: #fff;
+  font-weight: 700;
+  font-size: 17px;
+  padding: 3px 8px;
+  font-family: inherit;
+}
+.barNavy {
+  background: var(--navy);
+}
+
+/* Label / value tables (sections 1, 2 and the signature). */
+.table {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  border: 1px solid var(--rule);
+  border-right: 0;
+}
+.cell {
+  border-right: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.cellLabel {
+  background: var(--label);
+  font-weight: 700;
+  font-size: 14px;
+  padding: 4px 7px;
+  border-bottom: 1px solid var(--rule);
+}
+.cellValue {
+  padding: 6px 7px;
+  min-height: 34px;
+  font-size: 16px;
+  word-break: break-word;
+}
+.signatureLabel {
+  background: var(--orange);
+  color: #fff;
+}
+.signatureValue {
+  font-style: italic;
+  font-size: 20px;
+}
+@media (max-width: 560px) {
+  .table {
+    grid-template-columns: 1fr;
+  }
+  .cell + .cell {
+    border-top: 1px solid var(--rule);
+  }
+}
+
+/* Inputs inside the cells look like the document, with a clear focus ring. */
+.input,
+.textarea {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  padding: 2px 0;
+  outline: none;
+  border-radius: 2px;
+}
+.input:focus-visible,
+.textarea:focus-visible {
+  box-shadow: 0 0 0 2px #45b4b3;
+}
+.timeRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.timeRow .input {
+  width: auto;
+  min-width: 120px;
+  flex: 1;
+}
+.invalid {
+  background: #fff4f2;
+}
+.error {
+  color: #b42318;
+  font-family: Raleway, Arial, sans-serif;
+  font-size: 13px;
+  margin-top: 3px;
+}
+
+/* Checkboxes (sections 3 and 7). */
+.checks {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 16px;
+  padding: 4px 2px;
+  cursor: pointer;
+  min-height: 32px;
+}
+.check input {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--navy);
+  flex: none;
+  cursor: pointer;
+}
+.checkStatic {
+  cursor: default;
+}
+.box {
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid #000;
+  flex: none;
+  margin-top: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--navy);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
+.checked {
+  font-weight: 700;
+}
+
+/* Comment boxes: ruled like the template's rows. */
+.commentsLabel {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 2px 0 3px;
+}
+.comment {
+  border: 1px solid var(--rule);
+  --line: 30px;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--line) - 1px),
+    var(--rule) calc(var(--line) - 1px),
+    var(--rule) var(--line)
+  );
+  background-position: 0 4px;
+}
+.comment .textarea,
+.commentText {
+  display: block;
+  padding: 4px 8px;
+  line-height: var(--line);
+  resize: vertical;
+  min-height: calc(var(--line) * var(--rows, 3) + 8px);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 22px;
+  padding-top: 6px;
+  border-top: 1px solid var(--rule);
+  color: #808080;
+  font-size: 11px;
+}
+
+@media print {
+  /* Only the report on paper: not the site's header and footer. Scoped to
+     pages showing a report. */
+  :global(body):has(.sheets) :global(header),
+  :global(body):has(.sheets) :global(footer),
+  :global(body):has(.sheets) :global(.Toastify) {
+    display: none !important;
+  }
+  .sheets {
+    display: block;
+  }
+  .sheet {
+    box-shadow: none;
+    border: 0;
+    border-radius: 0;
+    max-width: none;
+    min-height: 0;
+    padding: 0;
+    break-after: page;
+  }
+  .sheet:last-child {
+    break-after: auto;
+  }
+  .error {
+    display: none;
+  }
+}

@@ -20,6 +20,7 @@ import HoursSection from "./HoursSection";
 import MeetingsSection from "./MeetingsSection";
 import PaymentsSection from "./PaymentsSection";
 import ProgressSection from "./ProgressSection";
+import ReportsSection from "./reports/ReportsSection";
 import { PageHeading, PortalContainer, PortalLoading, SummaryCards } from "./PortalShared";
 import { SupervisorPlanBanner, UpgradeDialog, UpgradeNotice, usePlan } from "./PlanNotices";
 import {
@@ -248,6 +249,11 @@ export default function SuperviseeDetail() {
         mode="supervisor"
         canEdit={canWrite}
         onChanged={loadDashboard}
+      />
+      <ReportsSection
+        superviseeId={profile._id}
+        firstName={profile.name.split(" ")[0]}
+        canWrite={canWrite}
       />
       {can("payment_tracking") ? (
         <PaymentsSection
