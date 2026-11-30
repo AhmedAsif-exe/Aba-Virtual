@@ -40,6 +40,9 @@ import SupervisionPlans from "Pages/Portal/SupervisionPlans";
 import { SharedRoster, SharedSupervisee } from "Pages/Portal/SharedWithMe";
 import OrganisationsAdmin from "Pages/Admin/OrganisationsAdmin";
 import Checkout from "Pages/Portal/Checkout";
+import ReportsHistory from "Pages/Portal/reports/ReportsHistory";
+import ObservationReportForm from "Pages/Portal/reports/ObservationReportForm";
+import ObservationReportView from "Pages/Portal/reports/ObservationReportView";
 
 // Domain-based game imports (Domain 1 moved)
 import { ReceptiveFunctionGame } from "Pages/Games/Domain/1/Game1";
@@ -237,6 +240,34 @@ function App() {
               element={
                 <RequirePortalRole role="supervisor">
                   <SuperviseeDetail />
+                </RequirePortalRole>
+              }
+            />
+            {/* Observation Supervision Reports (supervisor only; the API checks too). */}
+            <Route
+              path="/portal/reports"
+              element={
+                <RequirePortalRole role="supervisor">
+                  <Seo title="Observation reports" noindex />
+                  <ReportsHistory />
+                </RequirePortalRole>
+              }
+            />
+            <Route
+              path="/portal/reports/new"
+              element={
+                <RequirePortalRole role="supervisor">
+                  <Seo title="New observation report" noindex />
+                  <ObservationReportForm />
+                </RequirePortalRole>
+              }
+            />
+            <Route
+              path="/portal/reports/:reportId"
+              element={
+                <RequirePortalRole role="supervisor">
+                  <Seo title="Observation report" noindex />
+                  <ObservationReportView />
                 </RequirePortalRole>
               }
             />

@@ -80,6 +80,18 @@ export const supervisorApi = {
 };
 
 /** Read-only access to another supervisor's portal (they shared it with you). */
+// Observation Supervision Reports (supervisor only; BackEnd/Routes/observationReports.js).
+export const reportsApi = {
+  settings: () => api.get("/supervision/reports/settings"),
+  list: (superviseeId) =>
+    api.get("/supervision/reports", { params: superviseeId ? { superviseeId } : {} }),
+  get: (reportId) => api.get(`/supervision/reports/${reportId}`),
+  create: (body) => api.post("/supervision/reports", body),
+  send: (reportId) => api.post(`/supervision/reports/${reportId}/send`),
+  pdfUrl: (reportId, download = false) =>
+    apiUrl(`/supervision/reports/${reportId}/pdf${download ? "?download=1" : ""}`),
+};
+
 export const sharedApi = {
   supervisors: () => api.get("/supervision/shared"),
   roster: (supervisorId) => api.get(`/supervision/shared/${supervisorId}/supervisees`),
