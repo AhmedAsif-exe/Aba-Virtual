@@ -31,10 +31,10 @@ export function useGameAccessGuard(domainIdExpected = 1) {
         return; // Still loading, don't make any redirects yet
       }
       
-      // Allow anonymous users to play without checking access
+      // Every game needs a login, free ones included: log in, then come
+      // straight back to this game.
       if (!loggedIn) {
-        setAllowed(true);
-        setChecking(false);
+        navigate('/login', { replace: true, state: { from: pathname } });
         return;
       }
       
@@ -60,7 +60,7 @@ export function useGameAccessGuard(domainIdExpected = 1) {
     }
     verify();
     return () => { active = false; };
-  }, [loading, loggedIn, user, gameId, domainId, navigate, domainIdExpected]);
+  }, [loading, loggedIn, user, gameId, domainId, navigate, domainIdExpected, pathname]);
 
   return { allowed, checking };
 }

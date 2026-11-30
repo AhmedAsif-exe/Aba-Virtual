@@ -25,6 +25,7 @@ const destinationLabel = (from) => {
   if (from.startsWith("/checkout")) return "continue to checkout";
   if (from.startsWith("/portal")) return "open the supervision portal";
   if (from === "/account") return "open your account";
+  if (from.startsWith("/games/play/") || from.startsWith("/games/domain/")) return "play the game";
   if (from.startsWith("/resources")) return "continue with that resource";
   return "continue";
 };

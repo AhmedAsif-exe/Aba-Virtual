@@ -1,5 +1,5 @@
 import "./App.css";
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, Navigate, useParams } from "react-router-dom";
 import BannerSection from "./Pages/Home/BannerSection";
 import AboutMeSection from "./Pages/Home/AboutMeSection";
 import TestimonialSection from "Pages/Home/TestimonialSection/TestimonialSection";
@@ -12,6 +12,8 @@ import Account from "Pages/Account/Account";
 import About from "Pages/About/About";
 import Resources from "Pages/Resources/Resources";
 import ResourceDetail from "Pages/Resources/ResourceDetail";
+import GamePlayer from "Pages/Games/library/GamePlayer";
+import RequireLogin from "Pages/Games/RequireLogin";
 import SuccessPayment from "Utils/SuccessPayment";
 import ErrorPayment from "Utils/ErrorPayment";
 import VideoPlayer from "Pages/VideoPlayer/VideoPlayer";
@@ -50,6 +52,12 @@ import { Game7 } from "Pages/Games/Domain/1/Game7";
 import { Game8 } from "Pages/Games/Domain/1/Game8";
 import { Game9 } from "Pages/Games/Domain/1/Game9";
 import { Game10 } from "Pages/Games/Domain/1/Game10";
+
+// /games/free/<slug> -> /games/play/<slug>
+function OldFreeGame() {
+  const { slug } = useParams();
+  return <Navigate to={`/games/play/${slug}`} replace />;
+}
 
 function App() {
   return (
@@ -130,20 +138,26 @@ function App() {
                 </>
               }
             />
-            {/* Domain 1 specific game routes (canonical) */}
+            {/* Domain 1 specific game routes (canonical). Login required to play. */}
             <Route
               path="/games/domain/1/1"
-              element={<ReceptiveFunctionGame />}
+              element={<RequireLogin><ReceptiveFunctionGame /></RequireLogin>}
             />
-            <Route path="/games/domain/1/2" element={<Game2 />} />
-            <Route path="/games/domain/1/3" element={<Game3 />} />
-            <Route path="/games/domain/1/4" element={<Game4 />} />
-            <Route path="/games/domain/1/5" element={<Game5 />} />
-            <Route path="/games/domain/1/6" element={<Game6 />} />
-            <Route path="/games/domain/1/7" element={<Game7 />} />
-            <Route path="/games/domain/1/8" element={<Game8 />} />
-            <Route path="/games/domain/1/9" element={<Game9 />} />
-            <Route path="/games/domain/1/10" element={<Game10 />} />
+            <Route path="/games/domain/1/2" element={<RequireLogin><Game2 /></RequireLogin>} />
+            <Route path="/games/domain/1/3" element={<RequireLogin><Game3 /></RequireLogin>} />
+            <Route path="/games/domain/1/4" element={<RequireLogin><Game4 /></RequireLogin>} />
+            <Route path="/games/domain/1/5" element={<RequireLogin><Game5 /></RequireLogin>} />
+            <Route path="/games/domain/1/6" element={<RequireLogin><Game6 /></RequireLogin>} />
+            <Route path="/games/domain/1/7" element={<RequireLogin><Game7 /></RequireLogin>} />
+            <Route path="/games/domain/1/8" element={<RequireLogin><Game8 /></RequireLogin>} />
+            <Route path="/games/domain/1/9" element={<RequireLogin><Game9 /></RequireLogin>} />
+            <Route path="/games/domain/1/10" element={<RequireLogin><Game10 /></RequireLogin>} />
+            {/* Games library (games/manifest.json): login required to play;
+                the API enforces it too. */}
+            <Route path="/games/play/:slug" element={<GamePlayer />} />
+            {/* The old Free Games category, now the Fun & Play domain. */}
+            <Route path="/games/free" element={<Navigate to="/games?domain=fun-and-play" replace />} />
+            <Route path="/games/free/:slug" element={<OldFreeGame />} />
             {/* Removed legacy top-level /games/:id routes to enforce /games/domain/1/:gameId pattern */}
             <Route
               path="/resources"

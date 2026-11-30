@@ -44,6 +44,7 @@ const EXCLUDE = [
   /^\/(portal|admin|checkout|account|login|signup|success|error)(\/|$)/,
   /^\/resources\/[^/]+\/watch$/,
   /^\/games\/domain\/\d+\/\d+$/,
+  /^\/games\/(play|free)\/[^/]+$/, // games: log in to play
   /\.[a-z0-9]+$/i, // files, not pages
 ];
 

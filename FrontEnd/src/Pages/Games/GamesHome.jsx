@@ -6,6 +6,7 @@ import style from "Utils/Card/Card.module.css";
 import { useProjectContext, formatAmount } from "Utils/Context";
 import DomainProgress from "./Domain/1/DomainProgress";
 import BackToGames from "./BackToGames";
+import GamesCatalog from "./library/GamesCatalog";
 
 const gamesList = [
   {
@@ -84,23 +85,8 @@ const gameColors = {
   10: "#6D4C41", // brown
 };
 
-// New: Domains configuration for the Games menu
-export const domains = [
-  {
-    id: 1,
-    title: "Function, Feature & Class Games",
-    description: "10 games focused on function, feature and class",
-    img: "/Games/icons/blocks.png",
-    available: true,
-  },
-  {
-    id: 2,
-    title: "More Domains",
-    description: "Coming soon",
-    img: "/Games/loading.png",
-    available: false,
-  },
-];
+// The domains and the other games are in the games library
+// (BackEnd/games/manifest.json, shown by library/GamesCatalog).
 
 // Lock all games from 3 onward (only games 1 & 2 are free)
 const lockedLevels = [3, 4, 5, 6, 7, 8, 9, 10];
@@ -245,9 +231,15 @@ export default function GamesHome() {
 
   useEffect(() => {
     // If route contains a domainId param, reflect it in local state
-    const id = params?.domainId ? Number(params?.domainId) : null;
+    const raw = params?.domainId;
+    // /games/domain/cvc-words and the like: the library's domain filter.
+    if (raw && !/^\d+$/.test(raw)) {
+      navigate(`/games?domain=${encodeURIComponent(raw)}`, { replace: true });
+      return;
+    }
+    const id = raw ? Number(raw) : null;
     setSelectedDomain(id);
-  }, [params?.domainId]);
+  }, [params?.domainId, navigate]);
 
   // Ensure progress view is only available for a selected domain
   useEffect(() => {
@@ -293,6 +285,15 @@ export default function GamesHome() {
     setModalLockedGame(game);
     setModalOpen(true);
   };
+
+  // FFC's games for the games library: 1 and 2 are free, the rest are paid
+  // and locked until bought (bundle or one by one), exactly as before.
+  const ffcGames = gamesList.map((g) => ({
+    ...g,
+    free: !lockedLevels.includes(g.id),
+    locked: lockedLevels.includes(g.id) && !hasGameAccess(g.id),
+  }));
+  const unlockFfcGame = (id) => handlePurchaseClick(gamesList.find((g) => g.id === id));
 
   const handleAddBundleToCart = () => {
     if (!bundleInCart) {
@@ -702,110 +703,8 @@ export default function GamesHome() {
                   </button>
                 </div>
               )}
-              <div
-                className="w-full flex flex-wrap justify-center gap-8 py-8"
-                style={{
-                  background: "#fff",
-                  opacity: gamesReveal ? 1 : 0,
-                  transform: `translateY(${gamesReveal ? 0 : 8}px)`,
-                  transition: "opacity 320ms ease, transform 360ms ease",
-                }}
-              >
-                {domains.map((d) => {
-                  const isAvailable = !!d.available;
-                  return (
-                    <div
-                      key={d.id}
-                      className={`${style.card} domain-card-custom relative group`}
-                      onClick={() =>
-                        isAvailable && navigate(`/games/domain/${d.id}`)
-                      }
-                      style={{
-                        width: 300,
-                        height: 220,
-                        border: isAvailable
-                          ? "2.5px solid #f97544"
-                          : "2.5px dashed #cdd9e1",
-                        borderRadius: 22,
-                        boxShadow: isAvailable
-                          ? "0 6px 24px rgba(4,37,57,0.08), 0 1.5px 6px rgba(4,37,57,0.07)"
-                          : "0 2px 8px rgba(4,37,57,0.06)",
-                        padding: 24,
-                        background: isAvailable
-                          ? "linear-gradient(135deg, #fff 60%, #f9f6f3 100%)"
-                          : "linear-gradient(135deg, #f7f9fb 60%, #eff3f6 100%)",
-                        margin: 8,
-                        opacity: isAvailable ? 1 : 0.7,
-                        cursor: isAvailable ? "pointer" : "default",
-                        position: "relative",
-                        overflow: "hidden",
-                        display: "grid",
-                        gridTemplateRows: "120px 1fr",
-                        alignItems: "stretch",
-                        justifyItems: "center",
-                        transition:
-                          "transform 200ms ease, box-shadow 200ms ease",
-                      }}
-                      onMouseEnter={(e) => {
-                        if (isAvailable)
-                          e.currentTarget.style.transform = "translateY(-4px)";
-                      }}
-                      onMouseLeave={(e) => {
-                        if (isAvailable)
-                          e.currentTarget.style.transform = "translateY(0)";
-                      }}
-                    >
-                      <div
-                        className={style["icon-title"]}
-                        style={{
-                          width: "100%",
-                          height: "100%",
-                          display: "flex",
-                          flexDirection: "column",
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
-                      >
-                        <img
-                          src={d.img}
-                          alt={d.title}
-                          style={{
-                            maxHeight: 72,
-                            marginBottom: 6,
-                            borderRadius: 12,
-                            display: "block",
-                          }}
-                        />
-                        <h3
-                          style={{
-                            color: isAvailable ? "#f97544" : "#8AA3B5",
-                            fontWeight: 800,
-                            fontSize: 20,
-                            margin: 0,
-                            textAlign: "center",
-                            fontFamily: "Raleway, sans-serif",
-                            letterSpacing: 0.5,
-                          }}
-                        >
-                          {d.title}
-                        </h3>
-                      </div>
-                      <p
-                        className={style["card-body"]}
-                        style={{
-                          paddingTop: 12,
-                          color: isAvailable ? "#265c7e" : "#8AA3B5",
-                          fontSize: 15,
-                          textAlign: "center",
-                          fontWeight: 500,
-                        }}
-                      >
-                        {isAvailable ? d.description : "Coming soon"}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
+              {/* The games library: filter by domain or free, then play. */}
+              <GamesCatalog ffcGames={ffcGames} onFfcUnlock={unlockFfcGame} />
             </React.Fragment>
           )}
 
@@ -866,16 +765,22 @@ export default function GamesHome() {
                     <div
                       key={game.id}
                       className={`${style.card} game-card-custom relative group`}
-                      onClick={() =>
-                        !isLocked &&
-                        navigate(`/games/domain/1/${game.id}`, {
+                      onClick={() => {
+                        if (isLocked) return;
+                        const path = `/games/domain/1/${game.id}`;
+                        // Every game needs a login; come back to it after.
+                        if (!loggedIn) {
+                          navigate("/login", { state: { from: path } });
+                          return;
+                        }
+                        navigate(path, {
                           state: {
                             backTo: selectedDomain
                               ? `/games/domain/${selectedDomain}`
                               : "/games",
                           },
-                        })
-                      }
+                        });
+                      }}
                       style={{
                         width: 260,
                         height: 340,
