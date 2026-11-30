@@ -28,6 +28,7 @@
     "passport": "^0.7.0",
     "passport-google-oauth20": "^2.0.0",
     "passport-local": "^1.0.0",
+    "pdfkit": "^0.21.0",
     "stripe": "^18.5.0",
     "uuid": "^13.0.0"
   },

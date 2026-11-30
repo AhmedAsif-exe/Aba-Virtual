@@ -8,15 +8,23 @@
 
 const nodemailer = require("nodemailer");
 
-const transporter = nodemailer.createTransport({
-  host: "smtp.hostinger.com",
-  port: 465,
-  secure: true,
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS,
-  },
-});
+// MAIL_TRANSPORT is for tests and local runs only, so nothing reaches a
+// real mailbox: "json" accepts every message without sending it (they're
+// kept in `outbox` below), "fail" refuses every message. Unset in production.
+const TEST_TRANSPORT = process.env.MAIL_TRANSPORT;
+const outbox = [];
+const transporter =
+  TEST_TRANSPORT === "json" || TEST_TRANSPORT === "fail"
+    ? nodemailer.createTransport({ jsonTransport: true })
+    : nodemailer.createTransport({
+        host: "smtp.hostinger.com",
+        port: 465,
+        secure: true,
+        auth: {
+          user: process.env.EMAIL_USER,
+          pass: process.env.EMAIL_PASS,
+        },
+      });
 
 const SITE_URL = "https://abavirtual.net";
 
@@ -41,26 +49,65 @@ function layout({ heading, paragraphs, buttonLabel, buttonUrl }) {
 </div>`;
 }
 
-/** @returns {Promise<boolean>} true when the mail server accepted it */
-async function send({ to, subject, html, replyTo }) {
-  if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
-    console.warn(`[MAIL] not configured; skipped "${subject}" to ${to}`);
-    return false;
+/**
+ * Sends one message. Never throws.
+ * @returns {Promise<{ ok: boolean, reason?: "not_configured" | "rejected" }>}
+ */
+async function deliver({ to, subject, html, replyTo, attachments }) {
+  const testing = Boolean(TEST_TRANSPORT);
+  if (!testing && (!process.env.EMAIL_USER || !process.env.EMAIL_PASS)) {
+    console.warn(`[MAIL] not configured; skipped "${subject}"`);
+    return { ok: false, reason: "not_configured" };
   }
   try {
-    await transporter.sendMail({
-      from: `"ABA Virtual" <${process.env.EMAIL_USER}>`,
+    // Read at send time, so a test can switch to a refusing mail server.
+    if (testing && process.env.MAIL_TRANSPORT === "fail") throw new Error("test transport refuses all mail");
+    const message = {
+      from: `"ABA Virtual" <${process.env.EMAIL_USER || "test@abavirtual.test"}>`,
       to,
       subject,
       html,
       ...(replyTo ? { replyTo } : {}),
-    });
-    console.log(`[MAIL] sent "${subject}" to ${to}`);
-    return true;
+      ...(attachments?.length ? { attachments } : {}),
+    };
+    // A copy: sending rewrites attachments in place.
+    const kept = testing ? { ...message, attachments: message.attachments?.map((a) => ({ ...a })) } : null;
+    await transporter.sendMail(message);
+    if (kept) outbox.push(kept);
+    // Subject only: never the body, which may be confidential.
+    console.log(`[MAIL] sent "${subject}"`);
+    return { ok: true };
   } catch (err) {
-    console.error(`[MAIL] failed "${subject}" to ${to}:`, err.message);
-    return false;
+    console.error(`[MAIL] failed "${subject}":`, err.message);
+    return { ok: false, reason: "rejected" };
   }
+}
+
+/** @returns {Promise<boolean>} true when the mail server accepted it */
+async function send(message) {
+  return (await deliver(message)).ok;
+}
+
+/**
+ * An Observation Supervision Report, as a PDF attachment. The email itself
+ * carries no report content, only who it's from and the observation date.
+ */
+function sendObservationReport({ to, supervisor, observationDateLabel, pdf, fileName }) {
+  const who = escapeHtml(supervisor.name || "Your supervisor");
+  return deliver({
+    to,
+    replyTo: supervisor.email,
+    subject: `Observation Supervision Report: ${observationDateLabel}`,
+    html: layout({
+      heading: "Observation Supervision Report",
+      paragraphs: [
+        `${who} has completed an Observation Supervision Report for the observation on <strong>${escapeHtml(observationDateLabel)}</strong>.`,
+        `The report is attached as a PDF. It's confidential and for supervision purposes only, so please don't forward it.`,
+        `Questions? Reply to this email to reach ${who}.`,
+      ],
+    }),
+    attachments: [{ filename: fileName, content: pdf, contentType: "application/pdf" }],
+  });
 }
 
 /** Unpaid supervision fee for one month. Replies go to the supervisor. */
@@ -162,6 +209,8 @@ function migrationCreditEmail({ user, oldPriceEur, newPriceEur, creditDays, newE
 const sendMigrationCreditEmail = (details) => send(migrationCreditEmail(details));
 
 module.exports = {
+  outbox, // test transports only
+  sendObservationReport,
   sendPaymentReminder,
   sendShareInvite,
   sendSuperviseeInvite,
