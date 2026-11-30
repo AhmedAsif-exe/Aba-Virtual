@@ -1,0 +1,40 @@
+/* Screen fit for "Build the Sentence" (see fit.js).
+ *
+ * The original is a full screen tall with 100vh, which mobile browsers measure
+ * with their toolbars hidden, so the word tiles could sit under the toolbar;
+ * dvh is the screen actually visible. The picture shrinks first when space is
+ * short and the emoji scales with it; slots and word tiles scale with --fit
+ * and stay 48px+. */
+#app {
+  min-height: 100vh;
+  min-height: 100dvh;
+  max-width: calc(760px * var(--fit, 1));
+  gap: calc(16px * var(--fit, 1));
+}
+#game {
+  gap: calc(18px * var(--fit, 1)) !important; /* the game sets 18px inline */
+}
+.pic {
+  height: var(--pic-h, 320px);
+  border-width: clamp(4px, calc(6px * var(--fit, 1)), 8px);
+}
+.pic span {
+  font-size: calc(var(--pic-h, 320px) * 0.55);
+}
+.slot {
+  min-width: max(110px, calc(130px * var(--fit, 1)));
+  height: max(56px, calc(68px * var(--fit, 1)));
+  font-size: max(1.3rem, calc(1.7rem * var(--fit, 1)));
+  padding: 0 10px;
+}
+.w {
+  min-height: 48px;
+  font-size: max(1.25rem, calc(1.6rem * var(--fit, 1)));
+  padding: calc(14px * var(--fit, 1)) calc(22px * var(--fit, 1));
+}
+#end .big {
+  font-size: calc(7rem * var(--fit, 1));
+}
+#end h1 {
+  font-size: calc(2.6rem * var(--fit, 1));
+}

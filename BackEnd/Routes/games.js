@@ -1,4 +1,6 @@
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
 const router = express.Router();
 const User = require('../Schema/User');
 
@@ -285,6 +287,128 @@ router.post('/admin/add-game', async (req, res) => {
     });
   }
 });
+
+// ---------------------------------------------------------------------------
+// The HTML games library (games/manifest.json, Services/gameCatalog.js):
+// Sentence Formation, CVC Words, Fun & Play, and whatever is added next.
+//
+// Anyone may browse the catalog. Playing needs a signed-in session, free
+// games included, and a paid game also needs its product in User.paidItems.
+// The files live outside any public folder and are only ever sent by
+// GET /games/file/:slug below, after those checks, so typing a game's URL
+// while logged out gets a "please log in" page, never the game.
+const { catalog, canPlay, publicGame } = require('../Services/gameCatalog');
+
+const FIT_DIR = path.join(__dirname, '..', 'games', 'fit');
+const FIT_JS = fs.readFileSync(path.join(FIT_DIR, 'fit.js'), 'utf8');
+const FIT_CSS = fs.readFileSync(path.join(FIT_DIR, 'fit.css'), 'utf8');
+
+// Origin of the website, the only page allowed to show a game in a frame.
+function siteOrigin() {
+  try {
+    return new URL(process.env.FRONTEND_URL).origin;
+  } catch {
+    return null;
+  }
+}
+
+function gameHeaders(res) {
+  const site = siteOrigin();
+  res.set({
+    // The game may only run its own inline code, load Google's fonts and
+    // nothing else: no requests out, so no player data can leave the page.
+    // `sandbox` keeps it away from the website's cookies and pages even when
+    // opened directly. Speech (speechSynthesis) needs no network or flag.
+    'Content-Security-Policy': [
+      "default-src 'none'",
+      "script-src 'unsafe-inline'",
+      "style-src 'unsafe-inline' https://fonts.googleapis.com",
+      'font-src https://fonts.gstatic.com',
+      "base-uri 'none'",
+      "form-action 'none'",
+      `frame-ancestors 'self'${site ? ` ${site}` : ''}`,
+      'sandbox allow-scripts allow-top-navigation-by-user-activation',
+    ].join('; '),
+    'Cache-Control': 'private, no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+  });
+}
+
+const escapeHtml = (s) =>
+  String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+// The small page sent instead of a game: logged out, or locked.
+function noticePage(res, status, game, heading, text, linkText) {
+  const link = `${siteOrigin() || ''}/games/play/${game.slug}`;
+  return res
+    .status(status)
+    .type('html')
+    .send(
+      '<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+        `<title>${escapeHtml(heading)} | ABA Virtual</title>` +
+        '<body style="font-family:Raleway,system-ui,sans-serif;color:#14293a;text-align:center;padding:40px 16px">' +
+        `<h1 style="font-size:1.4rem">${escapeHtml(heading)}</h1><p>${escapeHtml(text)}</p>` +
+        `<p><a href="${escapeHtml(link)}" target="_top" style="color:#265c7e;font-weight:600">${escapeHtml(linkText)}</a></p></body></html>`,
+    );
+}
+
+// The game's page with the screen-fit layer (games/fit/) added to its <head>.
+// The game's own file is sent otherwise untouched.
+function gameHtml(game) {
+  const html = fs.readFileSync(game.filePath, 'utf8');
+  if (!game.fit) return html;
+  const css = fs.readFileSync(game.fit.cssPath, 'utf8');
+  // The config is checked at load (no "<" anywhere); escaping anyway keeps a
+  // "</script>" from ever closing the tag early.
+  const config = JSON.stringify(game.fit.config).replace(/</g, '\\u003c');
+  const layer =
+    `<style id="aba-fit">\n${FIT_CSS}\n${css}\n</style>\n` +
+    `<script id="aba-fit-js">window.__abaFit=${config};\n${FIT_JS}</script>\n`;
+  return /<\/head>/i.test(html) ? html.replace(/<\/head>/i, `${layer}</head>`) : layer + html;
+}
+
+// GET /games/catalog -> the domains and games for the Games page. Public:
+// browsing needs no account. `unlocked` says whether this visitor may play.
+router.get('/catalog', (req, res) => {
+  const user = req.isAuthenticated && req.isAuthenticated() ? req.user : null;
+  res.set('Cache-Control', 'no-store');
+  res.json({
+    domains: catalog.domains,
+    games: catalog.games.map((g) => publicGame(g, user)),
+  });
+});
+
+// GET /games/file/:slug -> the game's page, for signed-in users who may play it.
+router.get('/file/:slug', (req, res) => {
+  const game = catalog.bySlug.get(req.params.slug);
+  if (!game) return res.status(404).type('text/plain').send('Game not found');
+  gameHeaders(res);
+  const user = req.isAuthenticated && req.isAuthenticated() ? req.user : null;
+  if (!user) {
+    return noticePage(
+      res,
+      401,
+      game,
+      'Please log in to play',
+      game.access === 'free' ? 'This game is free with an ABA Virtual account.' : 'Log in to your ABA Virtual account to play.',
+      'Log in and play',
+    );
+  }
+  if (!canPlay(game, user)) {
+    return noticePage(res, 403, game, 'This game is locked', 'It will be available soon.', 'Back to the game page');
+  }
+  return res.type('html').send(gameHtml(game));
+});
+
+// The Free Games category's old addresses, before the games got domains.
+router.get('/free/:slug', (req, res) => {
+  const game = catalog.bySlug.get(req.params.slug);
+  if (!game) return res.status(404).type('text/plain').send('Game not found');
+  // Relative, so it works behind the /api/ prefix in production too.
+  return res.redirect(301, `../file/${game.slug}`);
+});
+
 
 module.exports = router;
 module.exports.addDomain1BundleToUser = addDomain1BundleToUser;

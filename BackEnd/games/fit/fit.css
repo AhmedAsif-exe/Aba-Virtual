@@ -1,0 +1,19 @@
+/* ABA Virtual screen fit: rules shared by every fitted game (see fit.js). */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /* Shake animations and confetti never make the page scroll sideways. */
+  overflow-x: hidden;
+  /* ...but can always scroll down if a screen is truly too short: never locked. */
+  overflow-y: auto;
+}
+/* No double-tap zoom or tap delay on the game's buttons and tiles. */
+button,
+[onclick],
+.slot,
+.tile,
+.word,
+.w {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}

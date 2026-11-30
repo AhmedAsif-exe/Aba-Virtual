@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tic-Tac-Toe | ABA Virtual</title>
+<!-- The same fonts the website loads (Inter for text, Raleway for headings). -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Raleway:wght@700..800&display=swap">
+<style>
+/* ABA Virtual palette (FrontEnd/tailwind.config.js): navy #042539, ember #EC5923,
+   aqua #4BB7BA, sea #4B9ABB and its light tint #9cc8dc. */
+:root{--blue:#9cc8dc;--blue-strong:#4B9ABB;--box:#EC5923;--or:#f7b980;--or-l:#fde8d2;--ink:#042539;--w:#fff;--teal:#4BB7BA;--piece:#111}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;font-family:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;background:#fff;color:var(--ink);text-align:center;padding:12px}
+h1{font-family:"Raleway","Inter",system-ui,sans-serif;font-weight:800;font-size:1.5rem;margin:.3rem;color:var(--ink)}button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid #45b4b3;outline-offset:2px}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+.row button,#again{min-height:44px;padding:10px 16px;border:2px solid var(--ink);background:var(--w);color:var(--ink);border-radius:12px;font-weight:600}
+.row button.on{background:var(--teal);color:var(--ink)}
+input,select{font:inherit;padding:9px;border:2px solid var(--ink);border-radius:10px;background:var(--w);color:var(--ink)}
+#msg{font-size:1.2rem;font-weight:700;min-height:1.6em;margin:6px}#timer{font-size:1.1rem;min-height:1.4em}
+.grid{display:grid;gap:8px;margin:10px auto;max-width:460px}
+.card{aspect-ratio:1;min-width:0;padding:0;font-size:min(2.4rem,11vw);border:0;border-radius:14px;background:var(--box);color:var(--ink)}
+.card.up{background:var(--w);border:3px solid var(--ink)}.card.done{background:var(--blue);border:3px solid var(--ink)}
+.g3{grid-template-columns:repeat(3,1fr);max-width:330px}.cell{aspect-ratio:1;font-size:3rem;font-weight:800;background:var(--box);border:3px solid var(--ink);border-radius:14px;color:var(--ink)}
+.g7{grid-template-columns:repeat(7,1fr);gap:4px;background:var(--box);padding:8px;border-radius:14px;max-width:480px;border:3px solid var(--ink)}
+.hole{aspect-ratio:1;border-radius:50%;background:var(--w);border:0;padding:0}.hole.p1{background:var(--piece)}.hole.p2{background:var(--blue-strong)}
+</style></head><body>
+<h1>Tic-Tac-Toe</h1>
+<div class="row" id="modes"></div>
+<div id="msg"></div><div id="timer"></div><div id="stage"></div>
+<script>
+const $=s=>document.querySelector(s);
+/* Winner announcement. Speech is optional: with no speech in the browser, or a
+   muted device, the game carries on and the message stays on screen. Safari on
+   iPhone/iPad only speaks once a tap has "unlocked" speech, so the first tap or
+   key press does that silently. */
+const synth=window.speechSynthesis;
+const unlock=()=>{removeEventListener('pointerdown',unlock,true);removeEventListener('keydown',unlock,true);try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;synth.speak(u)}catch(e){}};
+if(synth){addEventListener('pointerdown',unlock,true);addEventListener('keydown',unlock,true)}
+const say=t=>{try{if(!synth||!window.SpeechSynthesisUtterance)return;const u=new SpeechSynthesisUtterance(t);u.lang='en-US';
+  if(synth.speaking||synth.pending){synth.cancel();setTimeout(()=>synth.speak(u),100)}else synth.speak(u);synth.resume()}catch(e){}};
+const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n};
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const msg=t=>$('#msg').textContent=t;
+let game='ttt',mode='solo',timer=null,gen=0;
+const MODES={solo:'Play individual',cpu:'Play with computer'};
+function clearT(){clearInterval(timer);$('#timer').textContent=''}
+function startT(sec,cb){clearT();let s=sec;const f=()=>{$('#timer').textContent='⏱ '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0');if(s--<=0){clearT();cb()}};f();timer=setInterval(f,1000)}
+function finish(t){clearT();msg(t);say(t);$('#stage').insertAdjacentHTML('beforeend','<div class="row"><button id="again">Play again</button></div>');$('#again').onclick=launch}
+function buttons(el,obj,cur,fn){el.innerHTML='';for(const k in obj){const b=document.createElement('button');b.textContent=obj[k];if(k===cur)b.className='on';b.onclick=()=>fn(k);el.appendChild(b)}}
+function launch(){
+  // A new round: moves still pending from the previous round (gen) are dropped.
+  gen++;clearT();buttons($('#modes'),MODES,mode,k=>{mode=k;launch()});
+
+  ttt();
+}
+
+
+/* ---------- TIC-TAC-TOE ---------- */
+function ttt(){
+  const my=gen;
+  const L=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  const win=b=>{for(const[x,y,z]of L)if(b[x]&&b[x]===b[y]&&b[x]===b[z])return b[x];return b.every(v=>v)?'D':null};
+  const mm=(b,p)=>{const w=win(b);if(w==='O')return 1;if(w==='X')return -1;if(w==='D')return 0;let best=p==='O'?-2:2;
+    b.forEach((v,i)=>{if(!v){b[i]=p;const s=mm(b,p==='O'?'X':'O');b[i]='';best=p==='O'?Math.max(best,s):Math.min(best,s)}});return best};
+  let b=Array(9).fill(''),t='X',over=false;
+  const st=$('#stage');st.innerHTML='<div class="grid g3"></div>';const g=st.firstChild;
+  const cells=b.map((_,i)=>{const e=document.createElement('button');e.className='cell';e.onclick=()=>play(i,true);g.appendChild(e);return e});
+  const nm=p=>mode==='cpu'?(p==='X'?'You':'Computer'):'Player '+(p==='X'?1:2);
+  const free=()=>b.map((v,i)=>v?-1:i).filter(i=>i>=0);
+  function turn(){if(over)return;msg(nm(t)+' ('+t+') to move');
+    startT(180,()=>{const f=free();play(f[rnd(f.length)],false)});
+    if(mode==='cpu'&&t==='O')setTimeout(cpu,500)}
+  function play(i,human){
+    if(my!==gen||over||b[i]||(human&&mode==='cpu'&&t==='O'))return;
+    b[i]=t;cells[i].textContent=t;const w=win(b);
+    if(w){over=true;finish(w==='D'?'It is a draw!':nm(w)+' won! Well done!');return}
+    t=t==='X'?'O':'X';turn()}
+  function cpu(){if(my!==gen)return;const f=free();if(!f.length)return;let m=f[rnd(f.length)];
+    if(rnd(10)>=3){let best=-2;f.forEach(i=>{b[i]='O';const s=mm(b,'X');b[i]='';if(s>best){best=s;m=i}})}
+    play(m,false)}
+  turn();
+}
+
+launch();
+</script>
+<script>
+/* ABA Virtual: tells the website page around the game how tall the game is,
+   so the page can show it without a second scrollbar. Sends nothing else. */
+(()=>{if(parent===window||!window.ResizeObserver)return;const post=()=>parent.postMessage({abaGameHeight:Math.ceil(document.body.getBoundingClientRect().height)},'*');new ResizeObserver(post).observe(document.body);post()})();
+</script></body></html>

@@ -1,0 +1,94 @@
+/* Screen fit for "Sentence making level 1b" and "level 1c" (see fit.js).
+ *
+ * The originals lock the page (html, body { overflow: hidden; height: 100dvh }),
+ * so on short screens the word bank was cut off and couldn't be reached. Here
+ * the page is at least one screen tall and grows if it must, the picture
+ * shrinks first (--pic-h), and slots and word tiles keep 48px+ tap targets
+ * with 18px+ text. Slots widen to fit long words and wrap onto a second row
+ * instead of squashing the text. */
+html,
+body {
+  height: auto;
+  min-height: 100%;
+}
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: visible;
+  gap: clamp(8px, 1.6vh, calc(16px * var(--fit, 1)));
+}
+#count {
+  font-size: calc(18px * var(--fit, 1));
+}
+#pic {
+  width: min(92vw, calc(var(--pic-h, 280px) * 300 / 220));
+  border-width: clamp(4px, calc(6px * var(--fit, 1)), 8px);
+}
+#slots {
+  gap: clamp(6px, 1.4vw, calc(10px * var(--fit, 1)));
+  max-width: min(96vw, calc(760px * var(--fit, 1)));
+}
+.slot {
+  width: auto;
+  min-width: clamp(56px, 15vw, calc(118px * var(--fit, 1)));
+  height: auto;
+  min-height: clamp(48px, 8vh, calc(64px * var(--fit, 1)));
+  padding: 4px 10px;
+  font-size: clamp(18px, 4.2vw, calc(26px * var(--fit, 1)));
+}
+#bank {
+  gap: clamp(8px, 1.4vw, calc(12px * var(--fit, 1)));
+  max-width: min(94vw, calc(720px * var(--fit, 1)));
+}
+.word {
+  min-height: 48px;
+  min-width: 48px;
+  font-size: clamp(18px, 4.5vw, calc(28px * var(--fit, 1)));
+  padding: clamp(8px, 1.4vh, calc(12px * var(--fit, 1))) clamp(14px, 3.6vw, calc(22px * var(--fit, 1)));
+}
+#menu .word {
+  font-size: clamp(32px, 9vw, calc(44px * var(--fit, 1)));
+  padding: calc(18px * var(--fit, 1)) calc(34px * var(--fit, 1));
+}
+#end h1 {
+  font-size: clamp(30px, 9vw, calc(48px * var(--fit, 1)));
+}
+
+/* Phone turned sideways: picture on the left, slots and words on the right. */
+.aba-short body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "count count"
+    "pic slots"
+    "pic bank";
+  grid-template-rows: auto 1fr 1fr;
+  justify-items: center;
+  align-content: center;
+  column-gap: 20px;
+  row-gap: 10px;
+}
+.aba-short #count {
+  grid-area: count;
+}
+.aba-short #pic {
+  grid-area: pic;
+  align-self: center;
+  width: min(44vw, calc(var(--pic-h, 200px) * 300 / 220));
+}
+.aba-short #slots {
+  grid-area: slots;
+  align-self: end;
+  max-width: 100%;
+}
+.aba-short #bank {
+  grid-area: bank;
+  align-self: start;
+  max-width: 100%;
+  min-height: 0;
+}
+.aba-short #menu,
+.aba-short #end {
+  grid-column: 1 / -1;
+  align-self: center;
+}

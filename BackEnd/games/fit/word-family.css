@@ -1,0 +1,112 @@
+/* Screen fit for the "-at" and "-an Word Family" games (see fit.js).
+ *
+ * The originals use fixed sizes (84px tiles, picture up to 250px): fine on a
+ * phone, small on tablets and desktops, and too tall for a phone turned
+ * sideways. Here everything scales with --fit (never below 56px tiles), the
+ * picture shrinks first when space is short, and sideways phones get the
+ * picture beside the letters. */
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  align-items: center;
+}
+.app {
+  max-width: calc(560px * var(--fit, 1));
+  padding: calc(14px * var(--fit, 1));
+  gap: calc(12px * var(--fit, 1));
+}
+h1 {
+  font-size: calc(26px * var(--fit, 1));
+}
+#game {
+  gap: calc(14px * var(--fit, 1)) !important; /* the game sets 14px inline */
+}
+.count {
+  font-size: calc(20px * var(--fit, 1));
+}
+.bar {
+  height: calc(16px * var(--fit, 1));
+}
+.card svg {
+  width: auto;
+  height: var(--pic-h, 250px);
+  max-width: 100%;
+}
+.slots,
+.tiles {
+  gap: calc(12px * var(--fit, 1));
+}
+.slot,
+.tile {
+  width: max(56px, calc(84px * var(--fit, 1)));
+  height: max(56px, calc(84px * var(--fit, 1)));
+}
+.slot {
+  font-size: max(36px, calc(56px * var(--fit, 1)));
+}
+.tile {
+  font-size: max(38px, calc(60px * var(--fit, 1)));
+}
+.btn {
+  min-height: 48px;
+  font-size: max(18px, calc(18px * var(--fit, 1)));
+  padding: calc(8px * var(--fit, 1)) calc(20px * var(--fit, 1));
+}
+#start h2,
+#end h2 {
+  font-size: calc(30px * var(--fit, 1));
+}
+.go {
+  font-size: calc(28px * var(--fit, 1));
+  padding: calc(14px * var(--fit, 1)) calc(40px * var(--fit, 1));
+  min-height: 56px;
+}
+
+/* Phone turned sideways: picture on the left, letters and buttons on the
+ * right. Only while a word is on screen (the game shows #game with an inline
+ * display: flex, and hides it with display: none). */
+.aba-short .app {
+  max-width: 100%;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  gap: 6px;
+}
+.aba-short h1 {
+  font-size: 20px;
+  margin: 0;
+}
+.aba-short #game:not([style*="none"]) {
+  display: grid !important;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "top top"
+    "pic slots"
+    "pic tiles"
+    "pic row";
+  column-gap: 20px;
+  row-gap: 10px !important;
+  justify-items: center;
+  align-items: center;
+}
+.aba-short .top {
+  grid-area: top;
+}
+.aba-short #pic {
+  grid-area: pic;
+  width: auto;
+  padding: 6px;
+}
+.aba-short #slots {
+  grid-area: slots;
+}
+.aba-short #tiles {
+  grid-area: tiles;
+}
+.aba-short .row {
+  grid-area: row;
+}
+.aba-short #start,
+.aba-short #end {
+  padding: 16px;
+  gap: 10px;
+}

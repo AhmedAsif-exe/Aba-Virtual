@@ -1,0 +1,149 @@
+{
+  "_readme": "The games library. See docs/adding-games.md. A game with no \"access\" is PAID, so a forgotten flag never gives a game away. FFC's own games live in the app (FrontEnd/src/Pages/Games/GamesHome.jsx); FFC is listed here only so it gets a filter chip in the right place.",
+  "domains": [
+    {
+      "slug": "ffc",
+      "name": "Function, Feature & Class",
+      "shortName": "FFC",
+      "order": 1,
+      "builtIn": true
+    },
+    {
+      "slug": "sentence-formation",
+      "name": "Sentence Formation",
+      "order": 2
+    },
+    {
+      "slug": "cvc-words",
+      "name": "CVC Words",
+      "order": 3
+    },
+    {
+      "slug": "fun-and-play",
+      "name": "Fun & Play",
+      "order": 4
+    }
+  ],
+  "games": [
+    {
+      "slug": "build-the-sentence",
+      "name": "Build the Sentence",
+      "domain": "sentence-formation",
+      "order": 1,
+      "access": "free",
+      "file": "sentence-formation/build-the-sentence.html",
+      "fit": {
+        "css": "fit/build-the-sentence.css",
+        "pic": ".pic",
+        "picMin": 120,
+        "picMax": 320,
+        "refW": 420,
+        "refH": 700
+      },
+      "thumb": "/Games/thumbs/build-the-sentence.png",
+      "description": "Look at the picture and tap the two words in order: who, then what they do."
+    },
+    {
+      "slug": "sentence-making-level-1b",
+      "name": "Sentence making level 1b",
+      "domain": "sentence-formation",
+      "order": 2,
+      "access": "free",
+      "file": "sentence-formation/sentence-making-level-1b.html",
+      "fit": {
+        "css": "fit/sentence-making.css",
+        "pic": "#pic",
+        "picMin": 96,
+        "picMax": 300,
+        "refW": 420,
+        "refH": 700
+      },
+      "thumb": "/Games/thumbs/sentence-making-level-1b.png",
+      "description": "Build a four-word sentence about the picture, like \"The boy is running\"."
+    },
+    {
+      "slug": "sentence-making-level-1c",
+      "name": "Sentence making level 1c",
+      "domain": "sentence-formation",
+      "order": 3,
+      "access": "free",
+      "file": "sentence-formation/sentence-making-level-1c.html",
+      "fit": {
+        "css": "fit/sentence-making.css",
+        "pic": "#pic",
+        "picMin": 96,
+        "picMax": 300,
+        "refW": 420,
+        "refH": 700
+      },
+      "thumb": "/Games/thumbs/sentence-making-level-1c.png",
+      "description": "Describe the picture with a describing word, like \"The giraffe is tall\" or \"This is a red apple\"."
+    },
+    {
+      "slug": "at-word-family-game",
+      "name": "-at Word Family Game",
+      "domain": "cvc-words",
+      "order": 1,
+      "access": "free",
+      "file": "cvc-words/at-word-family-game.html",
+      "fit": {
+        "css": "fit/word-family.css",
+        "pic": ".card svg",
+        "picMin": 110,
+        "picMax": 260,
+        "refW": 420,
+        "refH": 720
+      },
+      "thumb": "/Games/thumbs/at-word-family-game.png",
+      "description": "Tap the letters to spell cat, hat, bat and more -at words."
+    },
+    {
+      "slug": "an-word-family-game",
+      "name": "-an Word Family Game",
+      "domain": "cvc-words",
+      "order": 2,
+      "access": "free",
+      "file": "cvc-words/an-word-family-game.html",
+      "fit": {
+        "css": "fit/word-family.css",
+        "pic": ".card svg",
+        "picMin": 110,
+        "picMax": 260,
+        "refW": 420,
+        "refH": 720
+      },
+      "thumb": "/Games/thumbs/an-word-family-game.png",
+      "description": "Tap the letters to spell can, fan, van and more -an words."
+    },
+    {
+      "slug": "memory-game",
+      "name": "Memory Game",
+      "domain": "fun-and-play",
+      "order": 1,
+      "access": "free",
+      "file": "fun-and-play/memory-game.html",
+      "thumb": "/Games/thumbs/memory-game.png",
+      "description": "Flip the cards and find the matching pairs. Choose 4, 6, 12 or 20 cards."
+    },
+    {
+      "slug": "tic-tac-toe",
+      "name": "Tic-Tac-Toe",
+      "domain": "fun-and-play",
+      "order": 2,
+      "access": "free",
+      "file": "fun-and-play/tic-tac-toe.html",
+      "thumb": "/Games/thumbs/tic-tac-toe.png",
+      "description": "Take turns placing X and O. Three in a row wins."
+    },
+    {
+      "slug": "connect-4",
+      "name": "Connect 4",
+      "domain": "fun-and-play",
+      "order": 3,
+      "access": "free",
+      "file": "fun-and-play/connect-4.html",
+      "thumb": "/Games/thumbs/connect-4.png",
+      "description": "Drop your pieces into the board. Four in a row, in any direction, wins."
+    }
+  ]
+}
