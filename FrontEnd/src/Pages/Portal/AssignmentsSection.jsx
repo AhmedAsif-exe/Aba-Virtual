@@ -27,6 +27,7 @@ import DeleteIcon from "@mui/icons-material/DeleteOutline";
 import { toast } from "react-toastify";
 
 import { apiError, formatDate, formatFileSize, spelledDate, toDateInput } from "./portalApi";
+import SkillRatings, { skillRowsFrom, skillRowsToBody } from "./SkillRatings";
 
 const STATUSES = [
   { value: "not_started", label: "Not started", color: "default" },
@@ -41,8 +42,6 @@ const KINDS = [
   { value: "assignment", label: "Assignment" },
   { value: "presentation", label: "Presentation" },
 ];
-
-const RATINGS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 // Mirrors the server's allow-list (Routes/supervision.js).
 const ACCEPTED_FILES =
@@ -352,6 +351,25 @@ function AssignmentDetails({ assignment, mode, fileUrl }) {
           {assignment.feedback}
         </Typography>
       )}
+      {assignment.skillRatings?.length > 0 && (
+        <Box component="ul" sx={{ m: 0, pl: 0, listStyle: "none", display: "grid", gap: 0.5 }}>
+          {assignment.skillRatings.map((skill) => (
+            <Box component="li" key={skill._id || skill.name}>
+              <Typography variant="body2">
+                <Box component="span" sx={{ fontWeight: 600 }}>
+                  {skill.name}:
+                </Box>{" "}
+                {skill.rating != null ? `${skill.rating}/10` : "not scored"}
+              </Typography>
+              {skill.details && (
+                <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: "pre-wrap", pl: 1.5 }}>
+                  {skill.details}
+                </Typography>
+              )}
+            </Box>
+          ))}
+        </Box>
+      )}
     </Stack>
   );
 }
@@ -371,9 +389,12 @@ function AssignmentDialog({ assignment, assignmentsApi, onClose, onSaved }) {
     dueDate: toDateInput(assignment.dueDate),
     link: assignment.link || "",
     status: assignment.status || "not_started",
-    rating: assignment.rating ?? "",
     feedback: assignment.feedback || "",
   });
+  // Ratings are given per skill; the overall rating is their average.
+  const [skillRows, setSkillRows] = React.useState(() => skillRowsFrom(assignment.skillRatings));
+  // A rating given before skill ratings existed (one overall number).
+  const legacyRating = assignment.rating != null && !assignment.skillRatings?.length ? assignment.rating : null;
   const [existingFiles, setExistingFiles] = React.useState(assignment.attachments || []);
   const [newFiles, setNewFiles] = React.useState([]);
   const [saving, setSaving] = React.useState(false);
@@ -415,6 +436,7 @@ function AssignmentDialog({ assignment, assignmentsApi, onClose, onSaved }) {
       const body = {
         ...form,
         title: form.title.trim() || (!isEdit && newFiles.length ? newFiles[0].name : form.title),
+        skillRatings: skillRowsToBody(skillRows),
       };
       const res = isEdit
         ? await assignmentsApi.update(assignment._id, body)
@@ -544,32 +566,22 @@ function AssignmentDialog({ assignment, assignmentsApi, onClose, onSaved }) {
               </Button>
             </Box>
 
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-              <TextField
-                select
-                label="Rating"
-                value={form.rating}
-                onChange={set("rating")}
-                helperText="Out of 10, visible to the supervisee"
-                sx={{ minWidth: 170 }}
-              >
-                <MenuItem value="">Not rated</MenuItem>
-                {RATINGS.map((n) => (
-                  <MenuItem key={n} value={n}>
-                    {n} / 10
-                  </MenuItem>
-                ))}
-              </TextField>
-              <TextField
-                label="Feedback"
-                value={form.feedback}
-                onChange={set("feedback")}
-                helperText="Visible to the supervisee"
-                multiline
-                minRows={2}
-                fullWidth
-              />
-            </Stack>
+            {legacyRating != null && (
+              <Alert severity="info" sx={{ py: 0 }}>
+                Rated {legacyRating}/10 before skill ratings were added. It stays as it is unless you
+                rate skills below, which replaces it with their average.
+              </Alert>
+            )}
+            <SkillRatings rows={skillRows} onChange={setSkillRows} />
+            <TextField
+              label="Feedback"
+              value={form.feedback}
+              onChange={set("feedback")}
+              helperText="Overall feedback, visible to the supervisee"
+              multiline
+              minRows={2}
+              fullWidth
+            />
           </Stack>
         </DialogContent>
         <DialogActions>

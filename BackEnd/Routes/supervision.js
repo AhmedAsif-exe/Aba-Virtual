@@ -12,7 +12,7 @@ const SuperviseeProfile = require("../Schema/SuperviseeProfile");
 const WorkHoursEntry = require("../Schema/WorkHoursEntry");
 const SupervisionMeeting = require("../Schema/SupervisionMeeting");
 const SupervisionAssignment = require("../Schema/SupervisionAssignment");
-const { ASSIGNMENT_STATUSES, SUPERVISEE_STATUSES, ASSIGNMENT_KINDS } = SupervisionAssignment;
+const { ASSIGNMENT_STATUSES, SUPERVISEE_STATUSES, ASSIGNMENT_KINDS, DEFAULT_SKILLS } = SupervisionAssignment;
 const SupervisionPayment = require("../Schema/SupervisionPayment");
 const SupervisionShare = require("../Schema/SupervisionShare");
 const { can, canWrite } = require("../Services/entitlements");
@@ -427,7 +427,67 @@ function applyAssignmentFields(assignment, body = {}) {
     }
   }
 
+  // Per-skill ratings. When given, they replace the list, and the overall
+  // rating becomes their average.
+  if (body.skillRatings !== undefined) {
+    const parsed = parseSkillRatings(body.skillRatings);
+    if (typeof parsed === "string") return parsed;
+    const hadSkills = assignment.skillRatings.length > 0;
+    assignment.skillRatings = parsed;
+    const scores = parsed.map((s) => s.rating).filter((r) => r != null);
+    if (scores.length) {
+      assignment.rating = Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10;
+    } else if (hadSkills) {
+      // Every skill score was cleared.
+      assignment.rating = null;
+    }
+    // Rated before skill ratings existed and no skill rated now: the old
+    // overall score stays as it was.
+  }
+
   return null;
+}
+
+const MAX_SKILLS = 20;
+const SKILL_NAME_MAX = 100;
+const SKILL_DETAILS_MAX = 2000;
+
+/**
+ * The skill ratings in a request body, checked. Returns the list to store
+ * (only skills with a score or details), or an error message.
+ * Default skills must be one of DEFAULT_SKILLS; custom skills need a name;
+ * a name appears once (ignoring case); a score is a whole number 1-10.
+ */
+function parseSkillRatings(input) {
+  if (!Array.isArray(input)) return "Skill ratings must be a list";
+  if (input.length > MAX_SKILLS) return `Up to ${MAX_SKILLS} skills can be rated`;
+  const seen = new Set();
+  const out = [];
+  for (const raw of input) {
+    if (!raw || typeof raw !== "object") return "Invalid skill rating";
+    const type = raw.type === "default" ? "default" : raw.type === "custom" ? "custom" : null;
+    if (!type) return "Skill type must be default or custom";
+    const name = String(raw.name ?? "").trim().replace(/\s+/g, " ");
+    if (!name) return "Each custom skill needs a name";
+    if (name.length > SKILL_NAME_MAX) return `Skill names can be up to ${SKILL_NAME_MAX} characters`;
+    if (type === "default" && !DEFAULT_SKILLS.includes(name)) return `Unknown default skill: ${name}`;
+    const key = name.toLowerCase();
+    if (seen.has(key)) return `"${name}" is listed twice`;
+    seen.add(key);
+
+    let rating = null;
+    if (raw.rating !== null && raw.rating !== undefined && raw.rating !== "") {
+      rating = Number(raw.rating);
+      if (!Number.isInteger(rating) || rating < 1 || rating > 10) {
+        return `Rating for "${name}" must be a whole number from 1 to 10`;
+      }
+    }
+    const details = String(raw.details ?? "");
+    if (details.length > SKILL_DETAILS_MAX) return `Details for "${name}" are too long`;
+
+    if (rating != null || details.trim()) out.push({ name, type, rating, details });
+  }
+  return out;
 }
 
 /** What leaves the server: everything except where files sit on disk. */

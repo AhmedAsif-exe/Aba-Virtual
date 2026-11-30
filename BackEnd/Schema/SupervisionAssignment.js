@@ -16,6 +16,37 @@ const SUPERVISEE_STATUSES = ["not_started", "in_progress", "submitted"];
 
 const ASSIGNMENT_KINDS = ["assignment", "presentation"];
 
+// The skills every evaluation offers, in this order. Supervisors can add their
+// own (type "custom") next to them.
+const DEFAULT_SKILLS = [
+  "Presentation of the concept",
+  "Answered Supervisor's questions",
+  "Engagement",
+  "Understanding of the concept",
+];
+const SKILL_TYPES = ["default", "custom"];
+
+/**
+ * One skill the supervisor rated on this assignment: a 1-10 score and/or
+ * details. Only skills with a score or details are stored. Validated in the
+ * route (Routes/supervision.js parseSkillRatings) and again here.
+ */
+const skillRatingSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true, maxlength: 100 },
+    type: { type: String, enum: SKILL_TYPES, required: true },
+    rating: {
+      type: Number,
+      min: 1,
+      max: 10,
+      default: null,
+      validate: { validator: (v) => v == null || Number.isInteger(v), message: "Rating must be a whole number" },
+    },
+    details: { type: String, default: "", maxlength: 2000 },
+  },
+  { timestamps: true },
+);
+
 /**
  * A file the supervisor attached (a research article, a worksheet). Stored on
  * the server's disk outside the public /uploads folder and only ever served
@@ -67,8 +98,13 @@ const supervisionAssignmentSchema = new mongoose.Schema(
 
     // Optional 1-10 score from the supervisor. `ratedAt` places it in a month
     // for the progress chart; kept in step by the pre-validate hook below.
+    // Once skills are rated, this is their average (to one decimal), set by
+    // the route; assignments rated before skill ratings keep their score.
     rating: { type: Number, min: 1, max: 10, default: null },
     ratedAt: { type: Date, default: null },
+
+    // Per-skill ratings and details (DEFAULT_SKILLS plus the supervisor's own).
+    skillRatings: { type: [skillRatingSchema], default: [] },
 
     attachments: { type: [attachmentSchema], default: [] },
 
@@ -107,3 +143,5 @@ module.exports = SupervisionAssignment;
 module.exports.ASSIGNMENT_STATUSES = ASSIGNMENT_STATUSES;
 module.exports.SUPERVISEE_STATUSES = SUPERVISEE_STATUSES;
 module.exports.ASSIGNMENT_KINDS = ASSIGNMENT_KINDS;
+module.exports.DEFAULT_SKILLS = DEFAULT_SKILLS;
+module.exports.SKILL_TYPES = SKILL_TYPES;
