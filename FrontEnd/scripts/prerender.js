@@ -24,6 +24,18 @@ const ORIGIN = "https://abavirtual.net";
 const BUILD = path.resolve(__dirname, "..", "build");
 const CONCURRENCY = 4;
 
+// GET /api/games/catalog for a signed-out visitor, straight from
+// BackEnd/games/manifest.json (the same code the backend answers it with).
+const GAMES_CATALOG = (() => {
+  try {
+    const { catalog, publicGame } = require(path.resolve(__dirname, "..", "..", "BackEnd", "Services", "gameCatalog"));
+    return JSON.stringify({ domains: catalog.domains, games: catalog.games.map((g) => publicGame(g, null)) });
+  } catch (err) {
+    console.warn(`prerender: games catalog not available (${err.message}); /games will show FFC only`);
+    return null;
+  }
+})();
+
 // Where crawling starts; every same-site link found on these is followed.
 const SEEDS = [
   "/",
@@ -199,6 +211,11 @@ async function main() {
     page.on("request", (req) => {
       const url = new URL(req.url());
       if (url.origin === ORIGIN) {
+        // The games library is answered from the manifest, as a signed-out
+        // visitor sees it, so /games is saved with every game on it.
+        if (url.pathname === "/api/games/catalog" && GAMES_CATALOG) {
+          return req.respond({ status: 200, contentType: "application/json", body: GAMES_CATALOG });
+        }
         if (url.pathname.startsWith("/api")) return req.abort();
         return serveLocal(req, url.pathname, shell);
       }
