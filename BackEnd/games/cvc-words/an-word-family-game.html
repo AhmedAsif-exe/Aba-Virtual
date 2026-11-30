@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>-an Word Family Game</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap">
+<style>
+:root{--blue:#CFE9FA;--do:#E8700A;--lo:#FFD9A8;--w:#fff;--ink:#3A2A1A;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--blue);font-family:'Fredoka','Trebuchet MS',Arial,sans-serif;color:var(--ink);display:flex;justify-content:center}
+.app{width:100%;max-width:560px;padding:14px;display:flex;flex-direction:column;gap:12px;align-items:center}
+h1{margin:4px 0 0;font-size:26px;color:var(--do);text-align:center}
+.top{width:100%;display:flex;align-items:center;gap:10px}
+.count{background:var(--do);color:var(--w);padding:6px 16px;border-radius:20px;font-weight:700;font-size:20px;white-space:nowrap}
+.bar{flex:1;height:16px;background:var(--w);border-radius:10px;overflow:hidden;border:2px solid var(--w)}
+.bar i{display:block;height:100%;width:0;background:var(--do);border-radius:10px;transition:width .5s}
+.card{background:var(--w);border-radius:28px;border:4px solid var(--lo);padding:10px;width:100%;display:flex;justify-content:center}
+.card svg{width:min(62vw,250px);height:auto}
+.slots,.tiles{display:flex;gap:12px;justify-content:center}
+.slot{width:84px;height:84px;border:4px solid var(--ink);border-radius:18px;background:var(--w);font-size:56px;font-weight:700;color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;font-family:inherit}
+.slot.ok{background:var(--lo);border-color:var(--do);color:var(--do)}
+.slot.bad{border-color:#c0392b;animation:sh .45s}
+@keyframes sh{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.tile{width:84px;height:84px;border:0;border-radius:20px;background:var(--do);color:var(--w);font-size:60px;font-weight:700;font-family:inherit;cursor:pointer;box-shadow:0 6px 0 #a94f00;transition:transform .1s}
+.tile:active{transform:translateY(4px);box-shadow:0 2px 0 #a94f00}
+.tile.used{visibility:hidden}
+.btn{background:var(--lo);color:var(--do);border:3px solid var(--do);border-radius:20px;padding:8px 20px;font-size:18px;font-weight:700;font-family:inherit;cursor:pointer}
+.row{display:flex;gap:10px}
+#end,#start{display:none;text-align:center;flex-direction:column;align-items:center;gap:14px;background:var(--w);border:4px solid var(--lo);border-radius:28px;padding:28px 20px;width:100%}
+#end h2,#start h2{margin:0;color:var(--do);font-size:30px}
+#end .big{background:var(--do);color:var(--w);border-radius:24px;padding:10px 26px;font-size:38px;font-weight:700}
+.go{background:var(--do);color:var(--w);border:0;border-radius:24px;padding:14px 40px;font-size:28px;font-weight:700;font-family:inherit;cursor:pointer;box-shadow:0 6px 0 #a94f00}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9}
+</style></head>
+<body><div class="app">
+<h1>-an Word Family</h1>
+<div id="start" style="display:flex"><h2>Look at the picture.<br>Tap the letters to build the word!</h2><button class="go" id="go">Play</button></div>
+<div id="game" style="display:none;width:100%;flex-direction:column;align-items:center;gap:14px">
+<div class="top"><div class="count" id="count">0 / 8 done</div><div class="bar"><i id="fill"></i></div></div>
+<div class="card" id="pic"></div>
+<div class="slots" id="slots"></div>
+<div class="tiles" id="tiles"></div>
+<div class="row"><button class="btn" id="hear">Hear the word</button><button class="btn" id="mute">Sound: On</button></div>
+</div>
+<div id="end"><h2>You finished them all!</h2><div class="big" id="final">8 / 8</div><button class="go" id="again">Play again</button></div>
+</div>
+<canvas id="cv"></canvas>
+<script>
+const O='#F5A04A',D='#E8700A',K='#3A2A1A',SK='#F6C9A0';
+const eyes=(x1,x2,y,r=6)=>`<circle cx="${x1}" cy="${y}" r="${r}" fill="${K}"/><circle cx="${x2}" cy="${y}" r="${r}" fill="${K}"/><circle cx="${x1+2}" cy="${y-2}" r="2" fill="#fff"/><circle cx="${x2+2}" cy="${y-2}" r="2" fill="#fff"/>`;
+const ART={
+ban:`<rect x="72" y="52" width="56" height="96" rx="12" fill="#3B4A5C"/><rect x="78" y="64" width="44" height="66" rx="4" fill="#9CD0F0"/><circle cx="100" cy="139" r="4" fill="#9CD0F0"/><circle cx="100" cy="100" r="74" fill="none" stroke="#D93636" stroke-width="16"/><path d="M48 48L152 152" stroke="#D93636" stroke-width="16" stroke-linecap="round"/>`,
+can:`<ellipse cx="100" cy="164" rx="46" ry="12" fill="#AEB8C4"/><rect x="54" y="58" width="92" height="106" fill="#C9D1DA"/><rect x="54" y="88" width="92" height="52" fill="${D}"/><rect x="54" y="106" width="92" height="16" fill="#FFD9A8"/><path d="M66 62V160" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".7"/><ellipse cx="100" cy="58" rx="46" ry="12" fill="#E6EBF0" stroke="#AEB8C4" stroke-width="3"/><ellipse cx="100" cy="58" rx="34" ry="7" fill="#C9D1DA"/><path d="M54 58V164M146 58V164" stroke="#AEB8C4" stroke-width="3"/>`,
+man:`<rect x="74" y="126" width="22" height="48" rx="8" fill="#2C5F8A"/><rect x="104" y="126" width="22" height="48" rx="8" fill="#2C5F8A"/><ellipse cx="82" cy="178" rx="18" ry="8" fill="${K}"/><ellipse cx="118" cy="178" rx="18" ry="8" fill="${K}"/><rect x="56" y="76" width="16" height="48" rx="8" fill="${D}" transform="rotate(8 64 80)"/><rect x="128" y="76" width="16" height="48" rx="8" fill="${D}" transform="rotate(-8 136 80)"/><rect x="68" y="70" width="64" height="66" rx="16" fill="${O}"/><circle cx="62" cy="128" r="8" fill="${SK}"/><circle cx="138" cy="128" r="8" fill="${SK}"/><rect x="92" y="58" width="16" height="18" fill="${SK}"/><circle cx="100" cy="44" r="24" fill="${SK}"/><path d="M76 42Q76 18 100 18Q124 18 124 42Q112 30 100 32Q88 30 76 42Z" fill="#5A3A1E"/>${eyes(91,109,46,3.5)}<path d="M92 56q8 7 16 0" stroke="${K}" stroke-width="3" fill="none" stroke-linecap="round"/>`,
+tan:`<path d="M30 110Q20 60 70 44Q110 24 150 52Q190 76 170 120Q160 168 108 168Q50 176 30 110Z" fill="#D9B98A"/><g transform="rotate(-40 100 100)"><rect x="82" y="44" width="36" height="104" rx="4" fill="#D2B48C" stroke="#A98A5C" stroke-width="3"/><rect x="82" y="68" width="36" height="52" fill="${D}"/><rect x="82" y="86" width="36" height="16" fill="#FFD9A8"/><polygon points="82,44 118,44 100,14" fill="#D2B48C" stroke="#A98A5C" stroke-width="3" stroke-linejoin="round"/><polygon points="92,28 108,28 100,14" fill="#8B6B3E"/></g>`,
+fan:`<ellipse cx="100" cy="184" rx="38" ry="9" fill="#2C79B5"/><rect x="92" y="136" width="16" height="48" rx="6" fill="#3B8FD4"/><circle cx="100" cy="80" r="66" fill="#EAF6FF" stroke="#3B8FD4" stroke-width="6"/><g fill="${O}" stroke="${D}" stroke-width="2"><ellipse cx="100" cy="46" rx="14" ry="28"/><ellipse cx="100" cy="114" rx="14" ry="28"/><ellipse cx="66" cy="80" rx="28" ry="14"/><ellipse cx="134" cy="80" rx="28" ry="14"/></g><circle cx="100" cy="80" r="46" fill="none" stroke="#3B8FD4" stroke-width="3"/><circle cx="100" cy="80" r="26" fill="none" stroke="#3B8FD4" stroke-width="3"/><path d="M100 14V146M34 80H166M54 34L146 126M146 34L54 126" stroke="#3B8FD4" stroke-width="2" opacity=".6"/><circle cx="100" cy="80" r="11" fill="${D}"/><circle cx="100" cy="80" r="4" fill="#fff"/>`,
+ran:`<path d="M96 120L136 148L150 180" stroke="#2C5F8A" stroke-width="18" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M96 120L64 144L46 172" stroke="#3B8FD4" stroke-width="18" fill="none" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="158" cy="184" rx="16" ry="7" fill="${K}"/><ellipse cx="42" cy="178" rx="16" ry="7" fill="${K}"/><path d="M100 72L94 122" stroke="${O}" stroke-width="38" stroke-linecap="round"/><path d="M92 82L62 100L50 76" stroke="${SK}" stroke-width="12" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M108 82L136 94L152 70" stroke="${SK}" stroke-width="12" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="106" cy="42" r="22" fill="${SK}"/><path d="M84 42Q82 16 108 18Q130 20 128 38Q112 30 98 40Q92 42 84 42Z" fill="#5A3A1E"/><circle cx="116" cy="44" r="3.5" fill="${K}"/><path d="M112 54q7 5 13 -1" stroke="${K}" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M18 70H44M10 100H36M14 130H38" stroke="#9CD0F0" stroke-width="6" stroke-linecap="round"/>`,
+van:`<rect x="16" y="62" width="112" height="90" rx="8" fill="#4FA3D9"/><path d="M128 82H154Q168 82 174 104L182 126V152H128Z" fill="#3B8FD4"/><path d="M138 90H152Q160 90 164 104L168 118H138Z" fill="#EAF6FF"/><rect x="16" y="104" width="112" height="14" fill="${D}"/><rect x="28" y="74" width="40" height="22" rx="4" fill="#EAF6FF" opacity=".9"/><rect x="176" y="130" width="8" height="12" rx="3" fill="#FFD84A"/><rect x="12" y="148" width="174" height="8" rx="4" fill="#2C79B5"/><circle cx="58" cy="156" r="20" fill="${K}"/><circle cx="58" cy="156" r="8" fill="#C9D1DA"/><circle cx="150" cy="156" r="20" fill="${K}"/><circle cx="150" cy="156" r="8" fill="#C9D1DA"/>`,
+pan:`<rect x="140" y="98" width="52" height="22" rx="11" fill="${D}"/><circle cx="92" cy="110" r="66" fill="#3F444C"/><circle cx="92" cy="110" r="54" fill="#6A707A"/><path d="M58 108Q54 80 84 76Q104 66 122 84Q140 96 128 120Q118 144 90 140Q60 142 58 108Z" fill="#fff"/><circle cx="92" cy="108" r="20" fill="#FFB300"/><circle cx="85" cy="101" r="6" fill="#FFD966"/><path d="M52 160Q50 176 56 184M92 168V184M128 160Q130 176 124 184" stroke="#9CD0F0" stroke-width="0" />`
+};
+const WORDS=['ban','can','man','tan','fan','ran','van','pan'],N=WORDS.length;
+const PRAISE=['Great job!','Awesome!','You did it!','Fantastic!','Super work!','Well done!','Amazing!'];
+const TRY=['Try again!',"Let's do it again!",'Wanna try once more?'];
+let order,idx,done,slots,locked,sound=true,voice=null;
+const $=id=>document.getElementById(id);
+function pickVoice(){const v=speechSynthesis.getVoices().filter(x=>/^en/i.test(x.lang));voice=v.find(x=>/female|samantha|zira|jenny|aria|google uk english female|karen|moira/i.test(x.name))||v[0]||null}
+if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
+function say(t){if(!sound||!('speechSynthesis' in window))return;
+ const s=speechSynthesis;if(!voice)pickVoice();
+ const go=()=>{const u=new SpeechSynthesisUtterance(t);u.lang=(voice&&voice.lang)||'en-US';if(voice)u.voice=voice;u.rate=.9;u.pitch=1.2;u.volume=1;try{s.resume()}catch(e){}s.speak(u)};
+ if(s.speaking||s.pending){s.cancel();setTimeout(go,120)}else go()}
+function unlock(){if(!('speechSynthesis' in window))return;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function startGame(){order=shuf(WORDS);idx=0;done=0;$('end').style.display='none';$('start').style.display='none';$('game').style.display='flex';update();load()}
+function update(){$('count').textContent=done+' / '+N+' done';$('fill').style.width=(done/N*100)+'%'}
+function load(){const w=order[idx];slots=[null,null,null];locked=false;
+ $('pic').innerHTML=`<svg viewBox="0 0 200 200" role="img" aria-label="picture">${ART[w]}</svg>`;
+ let l=w.split('');do{l=shuf(l)}while(l.join('')===w);
+ $('tiles').innerHTML=l.map((c,i)=>`<button class="tile" data-i="${i}" data-c="${c}">${c}</button>`).join('');
+ document.querySelectorAll('.tile').forEach(b=>b.onclick=()=>place(b));
+ drawSlots()}
+function drawSlots(cls){$('slots').innerHTML=slots.map((s,i)=>`<button class="slot ${cls||''}" data-i="${i}">${s?s.c:''}</button>`).join('');
+ document.querySelectorAll('.slot').forEach(b=>b.onclick=()=>{if(locked)return;const s=slots[b.dataset.i];if(!s)return;document.querySelector(`.tile[data-i="${s.i}"]`).classList.remove('used');slots[b.dataset.i]=null;drawSlots()})}
+function place(b){if(locked||b.classList.contains('used'))return;const n=slots.indexOf(null);if(n<0)return;slots[n]={c:b.dataset.c,i:b.dataset.i};b.classList.add('used');drawSlots();if(slots.indexOf(null)<0)check()}
+function check(){locked=true;const w=order[idx];
+ if(slots.map(s=>s.c).join('')===w){done++;update();drawSlots('ok');confetti();say(rnd(PRAISE)+' '+w+'!');
+  setTimeout(()=>{idx++;if(idx>=N)finish();else load()},2600)}
+ else{drawSlots('bad');say(rnd(TRY));
+  setTimeout(()=>{document.querySelectorAll('.tile').forEach(t=>t.classList.remove('used'));slots=[null,null,null];locked=false;drawSlots()},1500)}}
+function finish(){$('game').style.display='none';$('end').style.display='flex';$('final').textContent=done+' / '+N;confetti(220);say('Amazing! You finished all eight words!')}
+$('go').onclick=()=>{unlock();startGame()};$('again').onclick=()=>{unlock();startGame()};
+$('hear').onclick=()=>{sound=true;$('mute').textContent='Sound: On';say(order[idx])};
+$('mute').onclick=()=>{sound=!sound;$('mute').textContent='Sound: '+(sound?'On':'Off');if(!sound)speechSynthesis.cancel()};
+const cv=$('cv'),cx=cv.getContext('2d');let P=[],run=false;
+function size(){cv.width=innerWidth;cv.height=innerHeight}size();addEventListener('resize',size);
+function confetti(n=140){const C=['#E8700A','#FFD9A8','#9CD0F0','#ffffff','#F5A04A','#4FA3D9'];
+ for(let i=0;i<n;i++)P.push({x:cv.width/2+(Math.random()-.5)*120,y:cv.height*.45,vx:(Math.random()-.5)*14,vy:-Math.random()*14-4,w:6+Math.random()*7,h:4+Math.random()*6,r:Math.random()*6,vr:(Math.random()-.5)*.4,c:rnd(C),l:100+Math.random()*60});
+ if(!run){run=true;requestAnimationFrame(tick)}}
+function tick(){cx.clearRect(0,0,cv.width,cv.height);P=P.filter(p=>p.l>0&&p.y<cv.height+20);
+ P.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.35;p.vx*=.99;p.r+=p.vr;p.l--;cx.save();cx.translate(p.x,p.y);cx.rotate(p.r);cx.fillStyle=p.c;cx.fillRect(-p.w/2,-p.h/2,p.w,p.h);cx.restore()});
+ if(P.length)requestAnimationFrame(tick);else run=false}
+</script></body></html>
