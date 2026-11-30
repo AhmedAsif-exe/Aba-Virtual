@@ -32,3 +32,6 @@ BackEnd/private-uploads
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# browser test output (screenshots, traces, results)
+e2e/artifacts
