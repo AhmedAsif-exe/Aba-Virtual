@@ -72,7 +72,8 @@ const observationReportSchema = new mongoose.Schema(
     behaviorManagementComments: { type: String, default: "", maxlength: 5000 },
     additionalComments: { type: String, default: "", maxlength: 10000 },
 
-    // Signature block: the supervisor's typed signature and the date signed.
+    // Closing block: the supervisor's name (shown as "Supervisor's Name"; the
+    // key keeps its old name so earlier reports still load) and the date.
     supervisorSignature: { type: String, required: true, trim: true, maxlength: 120 },
     signatureDate: { type: Date, required: true },
 

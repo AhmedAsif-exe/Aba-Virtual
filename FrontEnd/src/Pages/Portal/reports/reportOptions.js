@@ -15,10 +15,6 @@ export const ETHICS_OPTIONS = [
   ["individual_needs", "Considered individual needs and preferences"],
 ];
 
-// The template's header line.
-export const REPORT_CONTACT_EMAIL = "ffarooqui.aba@gmail.com";
-export const REPORT_WEBSITE = "abavirtual.net";
-
 export const EMAIL_STATUS = {
   sent: { label: "Emailed", color: "success" },
   pending: { label: "Sending…", color: "default" },

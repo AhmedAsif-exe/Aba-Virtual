@@ -122,6 +122,14 @@
       "order": 1,
       "access": "free",
       "file": "fun-and-play/memory-game.html",
+      "fit": {
+        "css": "fit/fun-and-play.css",
+        "pic": ".grid",
+        "picMin": 200,
+        "picMax": 440,
+        "refW": 480,
+        "refH": 680
+      },
       "thumb": "/Games/thumbs/memory-game.png",
       "description": "Flip the cards and find the matching pairs. Choose 4, 6, 12 or 20 cards."
     },
@@ -132,6 +140,14 @@
       "order": 2,
       "access": "free",
       "file": "fun-and-play/tic-tac-toe.html",
+      "fit": {
+        "css": "fit/fun-and-play.css",
+        "pic": ".grid",
+        "picMin": 200,
+        "picMax": 520,
+        "refW": 480,
+        "refH": 680
+      },
       "thumb": "/Games/thumbs/tic-tac-toe.png",
       "description": "Take turns placing X and O. Three in a row wins."
     },
@@ -142,6 +158,14 @@
       "order": 3,
       "access": "free",
       "file": "fun-and-play/connect-4.html",
+      "fit": {
+        "css": "fit/fun-and-play.css",
+        "pic": ".grid",
+        "picMin": 200,
+        "picMax": 440,
+        "refW": 480,
+        "refH": 680
+      },
       "thumb": "/Games/thumbs/connect-4.png",
       "description": "Drop your pieces into the board. Four in a row, in any direction, wins."
     }

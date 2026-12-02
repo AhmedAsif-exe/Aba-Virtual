@@ -1,7 +1,7 @@
 /* The Observation Supervision Report, styled like the client's Word
    template: Times New Roman, navy title with a rule, numbered section bars
    (#4B9ABB; section 2 navy #1F3864), grey label cells, ruled comment boxes,
-   the orange signature row and the confidentiality footer. Shown as two
+   the orange supervisor's name row and the confidentiality footer. Shown as two
    sheets of paper, the template's two pages; printed one per page. */
 
 .sheets {
@@ -27,7 +27,7 @@
   box-shadow: 0 1px 2px rgba(4, 37, 57, 0.08), 0 8px 24px -8px rgba(4, 37, 57, 0.18);
   border: 1px solid #e6edf2;
   border-radius: 4px;
-  padding: 28px 72px 20px; /* 0.75in sides */
+  padding: 48px 72px 20px; /* 0.75in sides */
   display: flex;
   flex-direction: column;
   min-height: 1056px; /* 11in */
@@ -41,15 +41,6 @@
 
 .sheetBody {
   flex: 1;
-}
-
-.contact {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  font-size: 11px;
-  margin-bottom: 18px;
 }
 
 .title {
@@ -83,7 +74,7 @@
   background: var(--navy);
 }
 
-/* Label / value tables (sections 1, 2 and the signature). */
+/* Label / value tables (sections 1, 2 and the supervisor's name). */
 .table {
   display: grid;
   grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
@@ -112,10 +103,6 @@
 .signatureLabel {
   background: var(--orange);
   color: #fff;
-}
-.signatureValue {
-  font-style: italic;
-  font-size: 20px;
 }
 @media (max-width: 560px) {
   .table {

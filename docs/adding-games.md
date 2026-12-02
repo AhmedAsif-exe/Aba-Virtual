@@ -93,7 +93,9 @@ The client's files are never edited. When a game is sent, the server adds
 
 A new game built like an existing one can reuse its CSS:
 `sentence-making.css` for the "Sentence making" games, `word-family.css` for
-the word-family games, `build-the-sentence.css`. A different layout needs a
+the word-family games, `build-the-sentence.css`, and `fun-and-play.css` for
+Memory, Tic-Tac-Toe and Connect 4 (there the "picture" is the board, `.grid`,
+so the board is what grows and shrinks). A different layout needs a
 new CSS file. Copy the nearest one and change the selectors.
 
 To check that what's sent is the original plus the fit layer and nothing

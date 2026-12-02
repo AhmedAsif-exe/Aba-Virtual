@@ -38,8 +38,10 @@ The client's two-page Word form
   report**. The routes are `/portal/reports`, `/portal/reports/new` and
   `/portal/reports/:id`.
 - **The form** is the template's layout: two sheets of paper, sections 1–9,
-  the signature and date. Required fields are the full name, the observation
-  date, the start and end times, the signature and the signature date.
+  the supervisor's name and date. Required fields are the full name, the
+  observation date, the start and end times, the supervisor's name and the date.
+  (The name is stored as `supervisorSignature`, its old key, so earlier
+  reports still show it.) There is no contact/website header.
   Comments and checkboxes are optional, as on paper. "Was not observed to
   collect data" can't be combined with the other Data options.
 - **Submit** saves the report (collection `observationreports`), then builds
@@ -62,8 +64,6 @@ The client's two-page Word form
 | Variable | Meaning |
 |---|---|
 | `OBSERVATION_REPORT_EMAIL_TO` | Who gets the PDF: `supervisor`, `supervisee` or `both`. **Unset by default: nothing is emailed** until the client confirms the recipient. Reports are still saved and downloadable, marked "Email not set up", and can be sent later with Retry. |
-| `REPORT_CONTACT_EMAIL` | Optional. The contact address printed at the top of every page. Defaults to the template's address. |
-| `REPORT_WEBSITE` | Optional. The website printed at the top. Defaults to `abavirtual.net`. |
 
 Email goes through the existing Hostinger mailbox (`EMAIL_USER` /
 `EMAIL_PASS`, `Services/mailer.js`). The email body contains no report

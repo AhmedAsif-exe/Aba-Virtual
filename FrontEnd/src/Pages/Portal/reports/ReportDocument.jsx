@@ -3,16 +3,14 @@ import s from "./ObservationReport.module.css";
 import {
   DATA_COLLECTION_OPTIONS,
   ETHICS_OPTIONS,
-  REPORT_CONTACT_EMAIL,
-  REPORT_WEBSITE,
   longDate,
   time12,
 } from "./reportOptions";
 
 /**
  * The Observation Supervision Report laid out like the client's two-page
- * template, as two sheets: page 1 is the header and sections 1-6, page 2 is
- * sections 7-9 and the signature.
+ * template, as two sheets: page 1 is the title and sections 1-6, page 2 is
+ * sections 7-9 and the supervisor's name.
  *
  * Editable when `onChange(field, value)` is given (the form); otherwise it
  * shows a submitted report. `errors` is { field: message } from validation.
@@ -76,7 +74,8 @@ export default function ReportDocument({ values, onChange, errors = {} }) {
           <Table
             signature
             columns={[
-              { label: "Supervisor Signature", field: "supervisorSignature", required: true, signature: true, placeholder: "Type your full name" },
+              // Stored as `supervisorSignature` so reports filed before the rename still show.
+              { label: "Supervisor's Name", field: "supervisorSignature", required: true, placeholder: "Enter your full name", autoComplete: "name" },
               { label: "Date", field: "signatureDate", type: "date", required: true },
             ]}
             ctx={ctx}
@@ -90,14 +89,6 @@ export default function ReportDocument({ values, onChange, errors = {} }) {
 function Sheet({ page, children }) {
   return (
     <section className={s.sheet} aria-label={`Page ${page} of 2`}>
-      <div className={s.contact}>
-        <span>
-          <b>Contact:</b> {REPORT_CONTACT_EMAIL}
-        </span>
-        <span>
-          <b>Website:</b> {REPORT_WEBSITE}
-        </span>
-      </div>
       <div className={s.sheetBody}>{children}</div>
       <div className={s.footer}>
         <span>Confidential — For Supervision Purposes Only</span>
@@ -144,7 +135,7 @@ function Table({ columns, ctx, signature }) {
               {c.label}
               {editable && c.required ? <span aria-hidden="true"> *</span> : null}
             </label>
-            <div className={`${s.cellValue} ${c.signature ? s.signatureValue : ""} ${invalid ? s.invalid : ""}`}>
+            <div className={`${s.cellValue} ${invalid ? s.invalid : ""}`}>
               {c.custom ||
                 (editable ? (
                   <input

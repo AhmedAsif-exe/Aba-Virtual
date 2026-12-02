@@ -1,0 +1,149 @@
+/* Screen fit for the Fun & Play games: Memory, Tic-Tac-Toe and Connect 4
+ * (see fit.js). The three share one stylesheet, so they share this too.
+ *
+ * The originals cap the board at 330-480px and use small text, which leaves
+ * most of a tablet or laptop screen empty. Here:
+ * - The board is the "picture" fit.js sizes: it starts large (picMax x --fit)
+ *   and shrinks only as far as needed for the whole game to fit without
+ *   scrolling, and never wider than the screen.
+ * - Text, buttons and spacing grow with --fit, never below a size a child
+ *   can comfortably read and tap (17px text, 48px buttons).
+ * - X/O, emoji and pieces are sized from the board itself (cqi units), so
+ *   they stay in proportion at every board size.
+ * - Space for "Play again" is kept from the start, so the board doesn't
+ *   shrink when a game ends.
+ * Colours, fonts and every game rule are the originals. */
+
+body {
+  padding: calc(12px * var(--fit, 1)) calc(16px * var(--fit, 1));
+}
+h1 {
+  font-size: calc(30px * var(--fit, 1));
+  margin: 0 0 calc(8px * var(--fit, 1));
+  line-height: 1.2;
+}
+
+/* Mode buttons, "Play again", and Memory's card-count picker. */
+.row {
+  gap: calc(12px * var(--fit, 1));
+  margin: calc(10px * var(--fit, 1)) 0;
+}
+.row button,
+#again {
+  min-height: max(48px, calc(52px * var(--fit, 1)));
+  padding: calc(8px * var(--fit, 1)) calc(22px * var(--fit, 1));
+  font-size: max(17px, calc(18px * var(--fit, 1)));
+  border-width: 3px;
+  border-radius: calc(14px * var(--fit, 1));
+}
+label {
+  font-size: max(17px, calc(18px * var(--fit, 1)));
+  font-weight: 600;
+}
+select {
+  min-height: 48px;
+  font-size: max(17px, calc(18px * var(--fit, 1)));
+  padding: 6px 12px;
+  border-width: 3px;
+}
+
+/* Whose turn it is, and who won: the feedback a child needs to notice, on a
+ * soft tint so it stands apart from the buttons and the board. */
+#msg {
+  font-size: max(20px, calc(24px * var(--fit, 1)));
+  line-height: 1.3;
+  min-height: 1.3em;
+  width: fit-content;
+  max-width: 100%;
+  margin: calc(8px * var(--fit, 1)) auto calc(4px * var(--fit, 1));
+}
+#msg:not(:empty) {
+  padding: calc(6px * var(--fit, 1)) calc(18px * var(--fit, 1));
+  border-radius: 999px;
+  background: #e8f3f8;
+}
+#timer {
+  font-size: max(17px, calc(19px * var(--fit, 1)));
+}
+
+/* Keeps room for the "Play again" row while a game is on, so the board stays
+ * the same size when it appears. */
+#stage:not(:has(#again))::after {
+  content: "";
+  display: block;
+  height: calc(max(48px, calc(52px * var(--fit, 1))) + 20px * var(--fit, 1));
+}
+
+/* The board. Its height is --pic-h; its width follows from the shape of the
+ * board, but never more than the screen. */
+.grid {
+  container-type: inline-size;
+  max-width: none;
+  margin: calc(12px * var(--fit, 1)) auto;
+  gap: max(8px, calc(10px * var(--fit, 1)));
+}
+
+/* Tic-Tac-Toe: 3 x 3, square. */
+.g3 {
+  width: min(100%, var(--pic-h, 330px));
+}
+.cell {
+  font-size: 20cqi;
+  line-height: 1;
+  border-width: 4px;
+  border-radius: calc(16px * var(--fit, 1));
+}
+
+/* Connect 4: 7 columns x 6 rows, with padding and gaps. The width is worked
+ * out so the board's height comes to exactly --pic-h. */
+.g7 {
+  --pad: max(8px, calc(12px * var(--fit, 1)));
+  --gap: max(5px, calc(7px * var(--fit, 1)));
+  width: min(
+    100%,
+    calc((var(--pic-h, 410px) - 2 * var(--pad) - 5 * var(--gap) - 6px) * 7 / 6 + 2 * var(--pad) + 6 * var(--gap) + 6px)
+  );
+  gap: var(--gap);
+  padding: var(--pad);
+}
+
+/* Memory: the grid has no class of its own; the game sets the columns. The
+ * board's shape comes from how many cards there are (4, 6, 12 or 20). */
+.grid:not(.g3):not(.g7) {
+  --cols: 4;
+  --rows: 3;
+  width: min(100%, calc(var(--pic-h, 340px) * var(--cols) / var(--rows)));
+}
+.grid:has(> .card:nth-child(4)) {
+  --cols: 2;
+  --rows: 2;
+}
+.grid:has(> .card:nth-child(6)) {
+  --cols: 3;
+  --rows: 2;
+}
+.grid:has(> .card:nth-child(12)) {
+  --cols: 4;
+  --rows: 3;
+}
+.grid:has(> .card:nth-child(20)) {
+  --cols: 5;
+  --rows: 4;
+}
+.card {
+  font-size: calc(55cqi / var(--cols, 4));
+  line-height: 1;
+  border-radius: calc(16px * var(--fit, 1));
+}
+
+/* Phone turned sideways: less space above the board. */
+.aba-short body {
+  padding-top: 4px;
+}
+.aba-short h1 {
+  font-size: 20px;
+  margin: 0;
+}
+.aba-short .row {
+  margin: 4px 0;
+}

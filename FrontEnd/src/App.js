@@ -20,7 +20,6 @@ import VideoPlayer from "Pages/VideoPlayer/VideoPlayer";
 import Process from "Pages/Home/Process/Process";
 import BlogPreview from "Pages/Home/BlogPreview";
 import Contact from "Pages/Contact/Contact";
-import ResourcesPreview from "Pages/Home/ResourcesPreview";
 import SupervisionShowcase from "Pages/Home/SupervisionShowcase";
 import OfferingsSection from "Pages/Home/OfferingsSection";
 import AccountBenefits from "Pages/Home/AccountBenefits";
@@ -79,7 +78,7 @@ function App() {
                       the offering the business most wants people to find. */}
                   <SupervisionShowcase />
                   <OfferingsSection />
-                  <ResourcesPreview />
+                  {/* The bundles are in the header's Resources menu now. */}
                   <AccountBenefits />
                   <AboutMeSection />
                   <TestimonialSection />
@@ -257,7 +256,7 @@ function App() {
               path="/portal/reports/new"
               element={
                 <RequirePortalRole role="supervisor">
-                  <Seo title="New observation report" noindex />
+                  <Seo title="Observation report" noindex />
                   <ObservationReportForm />
                 </RequirePortalRole>
               }

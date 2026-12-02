@@ -88,8 +88,15 @@ test("logged in: each free game is sent, with no payment check", async () => {
   }
 });
 
-test("new games are sent unchanged apart from the screen-fit layer in <head>", async () => {
-  for (const [slug, name] of NEW_GAMES) {
+// The Fun & Play games' titles carry the site name.
+const FUN_TITLES = [
+  ["memory-game", "Memory Game | ABA Virtual"],
+  ["tic-tac-toe", "Tic-Tac-Toe | ABA Virtual"],
+  ["connect-4", "Connect 4 | ABA Virtual"],
+];
+
+test("every game is sent unchanged apart from the screen-fit layer in <head>", async () => {
+  for (const [slug, name] of [...NEW_GAMES, ...FUN_TITLES]) {
     const game = catalog.bySlug.get(slug);
     const original = fs.readFileSync(game.filePath, "utf8");
     const res = await request(app).get(`/games/file/${slug}`).set("x-test-user", userId);

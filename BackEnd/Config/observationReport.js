@@ -20,7 +20,4 @@ function recipientMode() {
 module.exports = {
   RECIPIENT_MODES,
   recipientMode,
-  // The contact line printed at the top of every page, as in the template.
-  REPORT_CONTACT_EMAIL: process.env.REPORT_CONTACT_EMAIL || "ffarooqui.aba@gmail.com",
-  REPORT_WEBSITE: process.env.REPORT_WEBSITE || "abavirtual.net",
 };

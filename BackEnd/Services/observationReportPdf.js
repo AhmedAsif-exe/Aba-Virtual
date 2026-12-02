@@ -1,17 +1,15 @@
 // The Observation Supervision Report as a PDF, laid out like the client's
 // two-page Word template (Observation_Supervision_Report_Template.docx):
-// US Letter, 0.75in margins, Times New Roman, the contact line at the top,
-// the navy title with its rule, numbered section bars (blue; section 2 navy
+// US Letter, 0.75in margins, Times New Roman, the navy title with its rule, numbered section bars (blue; section 2 navy
 // as in the template), grey label cells, checkboxes, ruled comment boxes,
-// the orange signature row, and the confidentiality footer with page
-// numbers. Sections 1-6 are page 1, 7-9 and the signature page 2; long
+// the orange supervisor's name row, and the confidentiality footer with page
+// numbers. Sections 1-6 are page 1, 7-9 and the supervisor's name page 2; long
 // comments carry on to further pages rather than being cut off.
 //
 // Built from the saved report every time, so the PDF always matches what
 // was submitted.
 const PDFDocument = require("pdfkit");
 const { DATA_COLLECTION_OPTIONS, ETHICS_OPTIONS } = require("../Schema/ObservationReport");
-const { REPORT_CONTACT_EMAIL, REPORT_WEBSITE } = require("../Config/observationReport");
 
 const NAVY = "#1F3864";
 const BLUE = "#4B9ABB";
@@ -227,22 +225,13 @@ function commentBox(doc, text, rows = 3, { label = true } = {}) {
   doc.x = MARGIN;
 }
 
-/** Contact line at the top and the confidentiality footer, on every page. */
-function headerAndFooter(doc) {
+/** The confidentiality footer with page numbers, on every page. */
+function footer(doc) {
   const range = doc.bufferedPageRange();
   for (let i = range.start; i < range.start + range.count; i++) {
     doc.switchToPage(i);
     const savedBottom = doc.page.margins.bottom;
     doc.page.margins.bottom = 0; // writing in the margins must not add pages
-    const hy = 30;
-    doc.font("Times-Bold").fontSize(8).fillColor("#000000").text("Contact: ", MARGIN, hy, { continued: true, lineBreak: false });
-    doc.font("Times-Roman").text(printable(REPORT_CONTACT_EMAIL), { lineBreak: false });
-    const site = printable(REPORT_WEBSITE);
-    const siteW = doc.font("Times-Roman").widthOfString(site);
-    const labelW = doc.font("Times-Bold").widthOfString("Website: ");
-    doc.font("Times-Bold").text("Website: ", MARGIN + WIDTH - siteW - labelW, hy, { continued: true, lineBreak: false });
-    doc.font("Times-Roman").text(site, { lineBreak: false });
-
     const fy = PAGE.height - 38;
     doc.moveTo(MARGIN, fy - 5).lineTo(MARGIN + WIDTH, fy - 5).lineWidth(0.5).strokeColor(RULE).stroke();
     doc.font("Times-Roman").fontSize(8).fillColor(FOOTER);
@@ -298,13 +287,13 @@ function draw(doc, r) {
   fieldTable(
     doc,
     [
-      { label: "Supervisor Signature", value: r.supervisorSignature },
-      { label: "Date", value: longDate(r.signatureDate), font: "Times-Roman", size: 11 },
+      { label: "Supervisor's Name", value: r.supervisorSignature },
+      { label: "Date", value: longDate(r.signatureDate) },
     ],
-    { headerFill: ORANGE, headerColor: "#FFFFFF", valueFont: "Times-Italic", valueSize: 14 },
+    { headerFill: ORANGE, headerColor: "#FFFFFF" },
   );
 
-  headerAndFooter(doc);
+  footer(doc);
 }
 
 module.exports = { buildObservationReportPdf, longDate, time12, printable };

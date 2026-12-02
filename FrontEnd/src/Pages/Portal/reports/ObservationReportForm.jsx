@@ -45,7 +45,7 @@ function validate(v, superviseeId) {
   if (!v.startTime) e.startTime = "Start time is required";
   if (!v.endTime) e.endTime = "End time is required";
   else if (v.startTime && v.endTime <= v.startTime) e.endTime = "The end time must be after the start time";
-  if (!v.supervisorSignature.trim()) e.supervisorSignature = "Supervisor signature is required";
+  if (!v.supervisorSignature.trim()) e.supervisorSignature = "Supervisor's name is required";
   if (!v.signatureDate) e.signatureDate = "Signature date is required";
   else if (v.signatureDate > today) e.signatureDate = "The signature date can't be in the future";
   else if (v.observationDate && v.signatureDate < v.observationDate) {
@@ -190,7 +190,7 @@ export default function ObservationReportForm() {
         Back
       </Button>
       <PageHeading
-        title="New observation report"
+        title="Observation report"
         subtitle="Fill in the form as you would the paper copy. Fields marked * are required."
       />
       <SupervisorPlanBanner />

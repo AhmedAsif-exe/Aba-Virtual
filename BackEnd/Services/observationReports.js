@@ -104,7 +104,7 @@ function validateReport(body = {}) {
 
   for (const field of COMMENT_FIELDS) text(field, { label: "Comments" });
 
-  text("supervisorSignature", { required: true, label: "Supervisor signature" });
+  text("supervisorSignature", { required: true, label: "Supervisor's name" });
   const signatureDate = parseDay(body.signatureDate);
   if (!body.signatureDate) errors.signatureDate = "Signature date is required";
   else if (!signatureDate) errors.signatureDate = "Enter a valid signature date";

@@ -22,7 +22,7 @@ import logo from "Assets/Images/logo-removebg-preview.png";
 
 // Public navigation, shared by the desktop bar and the mobile drawer.
 const NAV = [
-  { to: "/resources", label: "Training" },
+  { to: "/resources", label: "Resources" },
   { to: "/games", label: "Games" },
   { to: "/blogs", label: "Blog" },
   { to: "/about", label: "About" },

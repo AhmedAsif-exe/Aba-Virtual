@@ -1,15 +1,9 @@
 import { Link } from "react-router-dom";
+import HeadsetMicIcon from "@mui/icons-material/HeadsetMic";
 import bannerImage from "Assets/Images/between_worlds.jpg";
 import ServicesCarousel from "./Services/ServicesCarousel";
 
 const AUDIENCES = ["Parents & caregivers", "Behavior technicians", "ABA supervisors"];
-
-const OFFERS = [
-  { label: "Video trainings", to: "/resources" },
-  { label: "FFC guide books & workbooks", to: "/resources" },
-  { label: "Learning games", to: "/games" },
-  { label: "Supervision portal", to: "/supervision-plans" },
-];
 
 export default function BannerSection() {
   return (
@@ -73,24 +67,17 @@ export default function BannerSection() {
               className="aspect-[4/5] w-full object-cover"
             />
           </div>
-          {/* What's on offer, as real links. */}
-          <div className="relative -mt-14 mx-4 rounded-2xl border border-white/70 bg-white/85 p-4 shadow-lift backdrop-blur-md">
-            <p className="m-0 text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
-              On ABA Virtual
+          {/* One line about who we are, over the bottom of the photo. */}
+          <div className="relative -mt-12 mx-6 flex items-center gap-4 rounded-2xl border border-white/70 bg-white/90 px-5 py-4 shadow-lift backdrop-blur-md">
+            <span
+              aria-hidden="true"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand to-teal text-white"
+            >
+              <HeadsetMicIcon fontSize="small" />
+            </span>
+            <p className="m-0 text-[16px] t:text-[17px] font-bold leading-snug text-navy">
+              We are your Virtual ABA assistant
             </p>
-            <ul className="m-0 mt-2 grid list-none grid-cols-2 gap-x-3 gap-y-1.5 p-0">
-              {OFFERS.map((o) => (
-                <li key={o.label}>
-                  <Link
-                    to={o.to}
-                    className="flex items-center gap-2 text-[13px] font-medium text-navy no-underline hover:text-brand"
-                  >
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-teal" aria-hidden="true" />
-                    {o.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
           </div>
         </div>
       </div>
