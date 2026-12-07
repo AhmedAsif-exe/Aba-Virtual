@@ -1,7 +1,7 @@
 {
   "files": {
     "main.css": "/static/css/main.2f0cc732.css",
-    "main.js": "/static/js/main.405c69e1.js",
+    "main.js": "/static/js/main.c855b756.js",
     "static/js/289.e46c4336.chunk.js": "/static/js/289.e46c4336.chunk.js",
     "static/media/resources.jpg": "/static/media/resources.ee730dbf556107111a73.jpg",
     "static/media/page-3.png": "/static/media/page-3.0ff6046d4d0505276377.png",
@@ -13,19 +13,19 @@
     "static/media/blog_banner.jpg": "/static/media/blog_banner.afa27861927bcbee7154.jpg",
     "static/media/logo-removebg-preview.png": "/static/media/logo-removebg-preview.350473bba3b617dcbb1f.png",
     "static/media/faiza-pic.jpeg": "/static/media/faiza-pic.9221f333c55ef256bd4c.jpeg",
-    "static/media/training-bundle.png": "/static/media/training-bundle.d25f1a80434ad5fbaed2.png",
-    "static/media/ffc-bundle.png": "/static/media/ffc-bundle.fc29657b8706cf3bf12e.png",
+    "static/media/training-bundle.jpg": "/static/media/training-bundle.98f76379d6ad0f199f11.jpg",
+    "static/media/ffc-bundle.jpg": "/static/media/ffc-bundle.0f618d3abc3e941d8945.jpg",
     "static/media/pak.png": "/static/media/pak.5b3ccb1aac102808d0bb.png",
     "static/media/ksa.png": "/static/media/ksa.da31fc782997da983b1b.png",
     "index.html": "/index.html",
     "static/media/svg": "/static/media/2a0bc34f2fdf6d6b.6e0f8a48a90f41998086.svg",
     "static/media/arrow.svg": "/static/media/arrow.4a79e92a7b2fce4ad6417028fdf68492.svg",
     "main.2f0cc732.css.map": "/static/css/main.2f0cc732.css.map",
-    "main.405c69e1.js.map": "/static/js/main.405c69e1.js.map",
+    "main.c855b756.js.map": "/static/js/main.c855b756.js.map",
     "289.e46c4336.chunk.js.map": "/static/js/289.e46c4336.chunk.js.map"
   },
   "entrypoints": [
     "static/css/main.2f0cc732.css",
-    "static/js/main.405c69e1.js"
+    "static/js/main.c855b756.js"
   ]
 }

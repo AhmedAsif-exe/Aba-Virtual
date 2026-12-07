@@ -2,8 +2,8 @@
 // which is mirrored in the backend (Services/pricing.js) instead of living in
 // the CMS. Real prices come from the backend's fixed EUR/PKR lists; `price`
 // here (EUR) is only the fallback, like a Sanity resource's `price`.
-import ffcBundleImg from "Assets/Images/ffc-bundle.png";
-import trainingBundleImg from "Assets/Images/training-bundle.png";
+import ffcBundleImg from "Assets/Images/ffc-bundle.jpg";
+import trainingBundleImg from "Assets/Images/training-bundle.jpg";
 
 export const FFC_BUNDLE_ID = "ffc-bundle";
 export const TRAINING_BUNDLE_ID = "training-bundle";
