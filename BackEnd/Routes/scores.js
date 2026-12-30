@@ -42,7 +42,7 @@ router.post('/', ensureAuth, async (req, res) => {
 
     await gameScore.save();
     
-    console.log(`[SCORE] Saved score for user ${req.user.email}: Domain ${domainId}, Game ${gameId}, Score ${score}`);
+    console.log(`[SCORE] Saved score for user ${req.user._id}: Domain ${domainId}, Game ${gameId}, Score ${score}`);
     
     res.status(201).json({
       success: true,

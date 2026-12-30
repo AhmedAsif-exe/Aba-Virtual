@@ -88,15 +88,16 @@ export default function VideoPlayer() {
   const { loading, data } = useQuery(RESOURCE, { variables: { id } });
   const onClickHandler = async () =>
     downloadResource({
-      url: data.Resource.transcripturl,
+      id,
+      kind: "transcript",
       title: `${data.Resource.title} - Transcript`,
     });
+  // Streamed by resource id; the server checks the purchase on every request.
   useEffect(() => {
     const video = videoRef.current;
-    if (!video) return;
-    const videoUrl = `${process.env.REACT_APP_BACKEND_URI}paypal/videos/stream/${data.Resource.url}`;
-    video.src = videoUrl;
-  }, [loading, data]);
+    if (!video || !data?.Resource) return;
+    video.src = `${process.env.REACT_APP_BACKEND_URI}content/${encodeURIComponent(id)}/video`;
+  }, [loading, data, id]);
   useEffect(() => {
     if (!user || !data?.Resource || !Array.isArray(user.paidItems)) return;
 

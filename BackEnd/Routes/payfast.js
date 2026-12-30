@@ -12,6 +12,7 @@ const {
   verifyValidationHash,
   SUCCESS_CODE,
 } = require("../Services/payfast");
+const { securityLog } = require("../Services/securityLog");
 
 function ensureAuth(req, res, next) {
   if (req.isAuthenticated && req.isAuthenticated()) return next();
@@ -126,7 +127,7 @@ router.post("/initiate", ensureAuth, async (req, res) => {
     });
 
     console.log(
-      `[PAYFAST] initiated ${basketId} user=${req.user.email} PKR ${priced.pkrAmount} (EUR ${priced.eurTotal} @ ${priced.fxRate})`,
+      `[PAYFAST] initiated ${basketId} user=${req.user._id} PKR ${priced.pkrAmount} (EUR ${priced.eurTotal} @ ${priced.fxRate})`,
     );
 
     res.json({
@@ -201,6 +202,7 @@ async function handleCallback(req, res) {
 
   // Authenticity check FIRST — nothing below may act on unverified input.
   if (!verifyValidationHash({ validationHash, basketId, errCode })) {
+    securityLog("payfast_bad_hash", req, { basketId });
     return fail("Invalid validation_hash", 401);
   }
 
@@ -241,6 +243,29 @@ async function handleCallback(req, res) {
         : res.status(200).send("OK");
     }
 
+    // The amount was fixed when the order's token was issued, so these should
+    // always match. If PayFast reports a different amount or currency,
+    // grant nothing and hold the order for a manual check.
+    const reportedAmount = payload.transaction_amount ?? payload.TRANSACTION_AMOUNT;
+    const reportedCurrency = payload.transaction_currency ?? payload.TRANSACTION_CURRENCY ?? payload.currency;
+    const amountOff =
+      reportedAmount !== undefined &&
+      reportedAmount !== "" &&
+      Number.isFinite(Number(reportedAmount)) &&
+      Math.abs(Number(reportedAmount) - Number(order.amounts?.pkrAmount)) > 1;
+    const currencyOff = reportedCurrency && String(reportedCurrency).toUpperCase() !== "PKR";
+    if (amountOff || currencyOff) {
+      order.status = "review";
+      await order.save();
+      securityLog("payfast_amount_mismatch", req, {
+        basketId,
+        expected: order.amounts?.pkrAmount,
+        reported: reportedAmount,
+        currency: reportedCurrency,
+      });
+      return isRedirect ? res.redirect(`${frontendBase()}/error`) : res.status(200).send("OK");
+    }
+
     // Verified success — grant the goods. Plans are time on the account, not
     // an owned item (paidItems would also fall to the one-year cleanup cron
     // in Routes/gateway.js), and are always bought on their own.
@@ -278,7 +303,7 @@ async function handleCallback(req, res) {
     await order.save();
 
     console.log(
-      `[PAYFAST] ${basketId} PAID user=${user.email} txn=${transactionId} granted=${granted.length}${
+      `[PAYFAST] ${basketId} PAID user=${user._id} txn=${transactionId} granted=${granted.length}${
         isPlanOrder
           ? ` plan=${user.supervisionPlan.planKey} until=${user.supervisionPlan.expiresAt.toISOString()}`
           : ""

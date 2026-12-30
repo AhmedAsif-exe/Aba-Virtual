@@ -24,9 +24,19 @@ export const superviseeApi = {
   exportRecords: () => downloadCsv("/supervision/me/export.csv"),
 };
 
+// The invited account's side of an invitation. The token goes in the body,
+// never in a URL the server would log.
+export const inviteApi = {
+  view: (token) => api.post("/supervision/invites/view", { token }),
+  accept: (token) => api.post("/supervision/invites/accept", { token }),
+  decline: (token) => api.post("/supervision/invites/decline", { token }),
+};
+
 export const supervisorApi = {
   listSupervisees: () => api.get("/supervision/supervisees"),
   createSupervisee: (body) => api.post("/supervision/supervisees", body),
+  listInvites: () => api.get("/supervision/invites"),
+  cancelInvite: (inviteId) => api.delete(`/supervision/invites/${inviteId}`),
   dashboard: (id) => api.get(`/supervision/supervisees/${id}`),
   progress: (id) => api.get(`/supervision/supervisees/${id}/progress`),
   updateSupervisee: (id, body) => api.patch(`/supervision/supervisees/${id}`, body),

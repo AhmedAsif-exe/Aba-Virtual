@@ -32,10 +32,13 @@ const makeBoard = (name = "Test Board") =>
 
 async function makeSupervisee(supervisor, profileFields = {}) {
   const board = await makeBoard();
+  // As "Add supervisee" creates them: a new login, recorded as this
+  // supervisor's (so they may reset its password).
   const user = await User.create({
     name: "Supervisee",
     email: uniqueEmail("supervisee"),
     portalRole: "supervisee",
+    createdBySupervisorId: supervisor._id,
   });
   const profile = await SuperviseeProfile.create({
     userId: user._id,

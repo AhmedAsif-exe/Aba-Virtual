@@ -1,8 +1,8 @@
 {
   "files": {
-    "main.css": "/static/css/main.2f0cc732.css",
-    "main.js": "/static/js/main.c855b756.js",
-    "static/js/289.e46c4336.chunk.js": "/static/js/289.e46c4336.chunk.js",
+    "main.css": "/static/css/main.aa5a74ed.css",
+    "main.js": "/static/js/main.5b7c1d69.js",
+    "static/js/289.1d117b57.chunk.js": "/static/js/289.1d117b57.chunk.js",
     "static/media/resources.jpg": "/static/media/resources.ee730dbf556107111a73.jpg",
     "static/media/page-3.png": "/static/media/page-3.0ff6046d4d0505276377.png",
     "static/media/between_worlds.jpg": "/static/media/between_worlds.0f227ab52b3076117c10.jpg",
@@ -20,12 +20,12 @@
     "index.html": "/index.html",
     "static/media/svg": "/static/media/2a0bc34f2fdf6d6b.6e0f8a48a90f41998086.svg",
     "static/media/arrow.svg": "/static/media/arrow.4a79e92a7b2fce4ad6417028fdf68492.svg",
-    "main.2f0cc732.css.map": "/static/css/main.2f0cc732.css.map",
-    "main.c855b756.js.map": "/static/js/main.c855b756.js.map",
-    "289.e46c4336.chunk.js.map": "/static/js/289.e46c4336.chunk.js.map"
+    "main.aa5a74ed.css.map": "/static/css/main.aa5a74ed.css.map",
+    "main.5b7c1d69.js.map": "/static/js/main.5b7c1d69.js.map",
+    "289.1d117b57.chunk.js.map": "/static/js/289.1d117b57.chunk.js.map"
   },
   "entrypoints": [
-    "static/css/main.2f0cc732.css",
-    "static/js/main.c855b756.js"
+    "static/css/main.aa5a74ed.css",
+    "static/js/main.5b7c1d69.js"
   ]
 }

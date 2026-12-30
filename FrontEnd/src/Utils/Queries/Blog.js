@@ -70,7 +70,6 @@ export const ALL_RESOURCES = gql`
       category
       type
       price
-      url
       perks
       image {
         asset {
@@ -99,8 +98,6 @@ export const RESOURCE = gql`
       category
       type
       price
-      url
-      transcripturl
       perks
       image {
         asset {

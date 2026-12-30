@@ -8,6 +8,7 @@ import { QUESTIONS_PER_RUN } from './GameConfig';
 import BackToGames from './BackToGames';
 import { useGameAccessGuard } from './useGameAccessGuard';
 import GameLoadingScreen from './GameLoadingScreen';
+import { premiumAsset } from './premiumAssets';
 
 // Game 8 — Category Guess (MCQ)
 // Show 2–3 items. Player chooses the correct Function, Feature, or Class from 3 options.
@@ -92,7 +93,7 @@ const GameBoard = styled(Paper)(({ theme }) => ({
   maxWidth: '1000px',
   minWidth: '280px',
   aspectRatio: '4/3',
-  backgroundImage: 'url(/Games/backgrounds/school.jpg)',
+  backgroundImage: `url(${premiumAsset('school.jpg')})`,
   backgroundSize: 'cover',
   backgroundPosition: 'center',
   borderRadius: '16px',

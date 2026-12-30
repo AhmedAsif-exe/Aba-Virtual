@@ -138,7 +138,7 @@ export default function ResourceDetail() {
 
   const handleOpen = () => {
     if (resource.category === "Downloadable") {
-      downloadResource(resource);
+      downloadResource({ id, title: resource.title });
       return;
     }
     // A video bundle isn't a single Sanity document, so there's no one

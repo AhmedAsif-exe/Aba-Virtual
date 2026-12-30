@@ -70,10 +70,12 @@ const orderSchema = new mongoose.Schema(
     },
 
     // "processing" is the callback's claim on the order, so two PayFast legs
-    // arriving together can't both apply it.
+    // arriving together can't both apply it. "review": PayFast said paid but
+    // reported a different amount or currency, so nothing was granted and
+    // the order waits for someone to check it by hand.
     status: {
       type: String,
-      enum: ["pending", "processing", "paid", "failed", "refunded"],
+      enum: ["pending", "processing", "paid", "failed", "refunded", "review"],
       default: "pending",
       index: true,
     },

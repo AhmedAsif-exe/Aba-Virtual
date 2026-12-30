@@ -43,6 +43,7 @@ const STATUS_COLOR = { active: "success", paused: "warning", completed: "default
 export default function SupervisorDashboard() {
   const navigate = useNavigate();
   const [rows, setRows] = React.useState([]);
+  const [invites, setInvites] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
   const [addOpen, setAddOpen] = React.useState(false);
   const [shareOpen, setShareOpen] = React.useState(false);
@@ -54,6 +55,9 @@ export default function SupervisorDashboard() {
     try {
       const res = await supervisorApi.listSupervisees();
       setRows(res.data.supervisees || []);
+      // Invitations to existing accounts that haven't been answered yet.
+      const pending = await supervisorApi.listInvites().catch(() => null);
+      setInvites(pending?.data?.invites || []);
     } catch (err) {
       toast.error(apiError(err, "Could not load supervisees"));
     } finally {
@@ -104,6 +108,16 @@ export default function SupervisorDashboard() {
       load();
     } catch (err) {
       toast.error(apiError(err, "Could not archive"));
+    }
+  };
+  const cancelInvite = async (invite) => {
+    if (!window.confirm(`Withdraw the invitation to ${invite.email}?`)) return;
+    try {
+      await supervisorApi.cancelInvite(invite.id);
+      toast.success("Invitation withdrawn");
+      load();
+    } catch (err) {
+      toast.error(apiError(err, "Could not withdraw the invitation"));
     }
   };
   const restore = async (row) => {
@@ -177,6 +191,33 @@ export default function SupervisorDashboard() {
           />
         ))}
       </Box>
+
+      {invites.length > 0 && (
+        <>
+          <Typography variant="h6" sx={{ mt: 2 }}>
+            Waiting for a reply ({invites.length})
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: -2 }}>
+            These people already had an account, so they were sent an invitation. They appear above
+            once they accept.
+          </Typography>
+          <Box sx={{ display: "grid", gap: 1 }}>
+            {invites.map((invite) => (
+              <Card key={invite.id} variant="outlined" sx={{ p: 2, display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
+                <Box sx={{ flex: "1 1 220px", minWidth: 0 }}>
+                  <Typography sx={{ fontWeight: 600 }}>{invite.name || invite.email}</Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
+                    {invite.email} · invitation expires {new Date(invite.expiresAt).toLocaleDateString()}
+                  </Typography>
+                </Box>
+                <Button size="small" onClick={() => cancelInvite(invite)}>
+                  Withdraw
+                </Button>
+              </Card>
+            ))}
+          </Box>
+        </>
+      )}
 
       {archived.length > 0 && (
         <>
@@ -366,13 +407,33 @@ function AddSuperviseeDialog({ onClose, onCreated }) {
     try {
       const res = await supervisorApi.createSupervisee(form);
       setResult(res.data);
-      toast.success("Supervisee added");
+      toast.success(res.data.invitePending ? "Invitation sent" : "Supervisee added");
     } catch (err) {
       toast.error(apiError(err, "Could not add supervisee"));
     } finally {
       setSaving(false);
     }
   };
+
+  if (result?.invitePending) {
+    return (
+      <Dialog open onClose={onCreated} fullWidth maxWidth="xs">
+        <DialogTitle>Invitation sent</DialogTitle>
+        <DialogContent>
+          <Alert severity={result.inviteEmailSent ? "info" : "error"}>
+            {result.inviteEmailSent
+              ? `${form.email} already has an account, so we've emailed them an invitation instead. They'll appear in your list once they sign in and accept. The invitation expires in 7 days.`
+              : `${form.email} already has an account, so they need to accept an invitation, but the email couldn't be sent. Please try again later.`}
+          </Alert>
+        </DialogContent>
+        <DialogActions>
+          <Button variant="contained" onClick={onCreated}>
+            Done
+          </Button>
+        </DialogActions>
+      </Dialog>
+    );
+  }
 
   if (result) {
     return (

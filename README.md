@@ -21,12 +21,12 @@ The website and supervision portal behind [abavirtual.net](https://abavirtual.ne
 - **Supervision portal** (`/portal`):
   - Supervisors log hours, meetings, assignments, ratings and monthly payments for each supervisee, and can share a read-only view by email.
   - Supervisees see their own hours and progress.
-  - Supervisors pay for a Monthly (€30) or Yearly (€350) plan at `/supervision-plans`; supervisees never pay.
+  - Supervisors pay for a plan (Starter, Professional; see `BackEnd/Config/plans.js`) at `/supervision-plans`; supervisees never pay.
   - Certification boards (BACB, IBAO, QABA) are managed from `/portal/boards`.
 
 ## Getting started
 
-Requirements: Node.js 18 or newer, npm, and a MongoDB database (Atlas or local).
+Requirements: Node.js 20.19 or newer (24 LTS recommended; the backend refuses to start on older versions), npm, and a MongoDB database (Atlas or local).
 
 ### 1. Backend
 
@@ -62,7 +62,7 @@ Sanity Studio runs on `http://localhost:3333`. `npm run deploy` publishes the st
 
 ## Environment variables
 
-`.env` files are gitignored; never commit them. Ask the project owner for the values.
+`.env` files are gitignored; never commit them. Templates with placeholders: `BackEnd/.env.example`, `FrontEnd/.env.example`. Ask the project owner for the values.
 
 ### `BackEnd/.env`
 
@@ -79,7 +79,9 @@ Sanity Studio runs on `http://localhost:3333`. `npm run deploy` publishes the st
 | `PAYFAST_ENV` | `sandbox` or `live` |
 | `PAYFAST_MERCHANT_ID`, `PAYFAST_SECURED_KEY`, `PAYFAST_MERCHANT_NAME`, `PAYFAST_STORE_ID` | PayFast account |
 | `PAYFAST_SANDBOX_MERCHANT_ID`, `PAYFAST_SANDBOX_SECURED_KEY`, `PAYFAST_LIVE_MERCHANT_ID`, `PAYFAST_LIVE_SECURED_KEY` | Per-environment PayFast keys |
-| `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `STRIPE_SECRET_KEY` | Older payment providers still referenced by `Routes/gateway.js` |
+| `SANITY_WEBHOOK_SECRET` | Verifies the Sanity webhook that emails new blog posts to subscribers |
+| `PROTECTED_FILES_DIR` | Folder with the paid videos, books and transcripts (default `/var/www/protected`) |
+| `HOST`, `TRUST_PROXY_HOPS`, `CORS_EXTRA_ORIGINS` | Optional; see `BackEnd/.env.example` |
 | `CURRENCY_DEV_COUNTRY` | Optional: pretend to be in this country locally (e.g. `PK`) to test currency |
 | `PRICING_TEST_PKR_OVERRIDES` | Optional: override PKR prices for testing |
 
@@ -89,9 +91,8 @@ Sanity Studio runs on `http://localhost:3333`. `npm run deploy` publishes the st
 | --- | --- |
 | `REACT_APP_BACKEND_URI` | API base URL with trailing slash: `http://localhost:5000/` locally, `https://abavirtual.net/api/` for production builds |
 | `REACT_APP_FRONTEND_URL` | Site origin |
-| `REACT_APP_SANITY_PROJECT_ID`, `REACT_APP_SANITY_DATASET`, `REACT_APP_SANITY_TOKEN` | Read blog posts and resources from Sanity |
+| `REACT_APP_SANITY_PROJECT_ID`, `REACT_APP_SANITY_DATASET` | Read blog posts and resources from Sanity (public dataset, no token: everything here ends up in the public bundle) |
 | `REACT_APP_CLOUD_NAME` | Cloudinary account for media |
-| `REACT_APP_STRIPE_PUBLISHABLE_KEY` | Stripe public key (older checkout) |
 
 ## Project structure
 
@@ -100,7 +101,8 @@ BackEnd/
   server.js          Express app: middleware, sessions, route mounting
   Config/            Passport strategies (local + Google)
   Middleware/        Supervisor/supervisee access checks
-  Routes/            /auth /comments /paypal /mail /newsletter /games /scores /payfast /supervision /boards
+  app.js             Middleware, security headers, rate limits, route mounting (server.js starts it)
+  Routes/            /auth /comments /content /paypal (currency only) /mail /newsletter /games /scores /payfast /supervision /boards /admin
   Schema/            Mongoose models (User, Order, GameScore, Supervision*, ...)
   Services/          Mailer, PayFast, pricing, supervision plans
   scripts/           One-off admin scripts (seed boards, promote a supervisor)
@@ -136,7 +138,7 @@ set "REACT_APP_BACKEND_URI=https://abavirtual.net/api/"
 npm run build
 ```
 
-`npm run build` also prerenders the public pages. Set `SKIP_PRERENDER=1` to skip that step.
+`npm run build` also builds the paid FFC levels 3–10 into `BackEnd/premium-games/ffc/` (served only to buyers, never part of the website bundle), stops if a secret would end up in the bundle, removes source maps and prerenders the public pages. Set `SKIP_PRERENDER=1` to skip prerendering.
 
 **2. Commit and push**, including the build folder, which `.gitignore` excludes:
 
@@ -153,6 +155,7 @@ git push origin master
 ```bash
 cd /var/www/autism-therapist-website
 git pull origin master
+cd BackEnd && npm ci --omit=dev   # only when BackEnd/package-lock.json changed
 pm2 restart project-backend
 ```
 
@@ -164,8 +167,11 @@ Run these on the server from `BackEnd/`:
 
 - `node scripts/seedBoards.js`: creates the BACB, IBAO and QABA boards. Already done; boards are now managed from the portal.
 - `node scripts/promoteSupervisor.js <email>`: gives an account the supervisor role without a paid plan.
+- `node scripts/backfillCreatedBySupervisor.js [--apply]`: once after the 2026-12 security update; dry run unless `--apply`.
+- `node scripts/auditPaidItems.js [--since YYYY-MM-DD]`: read only; purchases no paid order backs (incident check, see docs/security.md).
 
 ## Notes
 
-- There are no automated tests; check changes by running the site locally.
+- Backend tests: `cd BackEnd && npm test` (in-memory MongoDB, nothing real is touched). Browser tests: `cd e2e && npm test`.
+- Security design, deployment checklist, credential rotation and rollback: [docs/security.md](docs/security.md).
 - Uploaded files live in `BackEnd/uploads` (public) and `BackEnd/private-uploads` (assignment attachments, served only to signed-in users). Both are gitignored, so back them up separately.

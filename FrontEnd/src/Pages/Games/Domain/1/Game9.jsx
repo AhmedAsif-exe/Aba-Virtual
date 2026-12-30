@@ -8,6 +8,7 @@ import { QUESTIONS_PER_RUN } from './GameConfig';
 import BackToGames from './BackToGames';
 import { useGameAccessGuard } from './useGameAccessGuard';
 import GameLoadingScreen from './GameLoadingScreen';
+import { premiumAsset } from './premiumAssets';
 
 // Game 9 — Odd One Out
 // Show 4 items (3 belong to the same group, 1 does not). Click the odd one. Rounds = QUESTIONS_PER_RUN.
@@ -86,7 +87,7 @@ const GameBoard = styled(Paper)(({ theme }) => ({
   maxWidth: '1000px',
   minWidth: '280px',
   aspectRatio: '4/3',
-  backgroundImage: 'url(/Games/backgrounds/forest.jpg)',
+  backgroundImage: `url(${premiumAsset('forest.jpg')})`,
   backgroundSize: 'cover',
   backgroundPosition: 'center',
   borderRadius: '16px',

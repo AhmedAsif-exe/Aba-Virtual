@@ -42,7 +42,7 @@ const landingPath = (user, from) => {
   if (user?.portalRole === "supervisee") return "/portal";
   return "/";
 };
-const Card = styled(MuiCard)(({ theme }) => ({
+export const Card = styled(MuiCard)(({ theme }) => ({
   display: "flex",
   flexDirection: "column",
   alignSelf: "center",
@@ -61,7 +61,7 @@ const Card = styled(MuiCard)(({ theme }) => ({
   }),
 }));
 
-const SignInContainer = styled(Stack)(({ theme }) => ({
+export const SignInContainer = styled(Stack)(({ theme }) => ({
   //   height: "calc((1 - var(--template-frame-height, 0)) * 100dvh)",
   marginTop: "100px",
   minHeight: "100%",
@@ -116,9 +116,12 @@ export default function Login(props) {
       setEmailErrorMessage("");
     }
 
-    if (!password.value || password.value.length < 6) {
+    // New passwords need 8 characters; signing in still accepts older
+    // 6-character ones.
+    const minPassword = isLogin ? 6 : 8;
+    if (!password.value || password.value.length < minPassword) {
       setPasswordError(true);
-      setPasswordErrorMessage("Password must be at least 6 characters long.");
+      setPasswordErrorMessage(`Password must be at least ${minPassword} characters long.`);
       isValid = false;
     } else {
       setPasswordError(false);
@@ -248,17 +251,17 @@ export default function Login(props) {
             />
           </FormControl>
 
-          {/* {isLogin && (
+          {isLogin && (
             <Link
               component="button"
               type="button"
-              onClick={handleClickOpen}
+              onClick={() => navigate("/forgot-password")}
               variant="body2"
               sx={{ alignSelf: "center" }}
             >
               Forgot your password?
             </Link>
-          )} */}
+          )}
           <Button type="submit" fullWidth variant="contained" size="large">
             {isLogin ? "Log in" : "Create account"}
           </Button>

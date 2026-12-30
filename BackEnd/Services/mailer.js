@@ -187,6 +187,53 @@ function sendSuperviseeInvite({ supervisee, supervisor, tempPassword }) {
 }
 
 /**
+ * Sent when a supervisor adds someone who already has an account. Nothing
+ * changes on that account unless its owner signs in and accepts. The token
+ * is in the link's #fragment, which browsers never send to a server, so it
+ * stays out of web server logs.
+ */
+function sendSuperviseeLinkInvite({ supervisee, supervisor, token, expiresAt }) {
+  const who = escapeHtml(supervisor.name || "A supervisor");
+  return send({
+    to: supervisee.email,
+    replyTo: supervisor.email,
+    subject: `${supervisor.name || "A supervisor"} invited you to their ABA Virtual supervision portal`,
+    html: layout({
+      heading: "Supervision portal invitation",
+      paragraphs: [
+        `Hi ${escapeHtml(supervisee.name || "there")},`,
+        `${who} (${escapeHtml(supervisor.email)}) would like to add your ABA Virtual account as their supervisee. If you accept, they will see the fieldwork hours, meetings and assignments you keep in the supervision portal. They won't see your password, purchases or anything else on your account.`,
+        `Nothing changes unless you accept. Sign in with your existing account, then choose Accept or Decline. The invitation expires on ${escapeHtml(new Date(expiresAt).toUTCString().slice(0, 16))}.`,
+        `If you weren't expecting this, you can ignore this email or decline.`,
+      ],
+      buttonLabel: "View invitation",
+      buttonUrl: `${SITE_URL}/portal/invite#${encodeURIComponent(token)}`,
+    }),
+  });
+}
+
+/**
+ * Forgot password. The link works once, within RESET_MINUTES; the token is
+ * in the #fragment so it never reaches a server log.
+ */
+function sendPasswordReset({ user, token, minutes }) {
+  return send({
+    to: user.email,
+    subject: "Reset your ABA Virtual password",
+    html: layout({
+      heading: "Reset your password",
+      paragraphs: [
+        `Hi ${escapeHtml(user.name || "there")},`,
+        `Someone asked to reset the password for your ABA Virtual account. If it was you, use the button below within ${Number(minutes)} minutes. The link works once.`,
+        `If you didn't ask for this, you can ignore this email: your password stays the same.`,
+      ],
+      buttonLabel: "Choose a new password",
+      buttonUrl: `${SITE_URL}/reset-password#${encodeURIComponent(token)}`,
+    }),
+  });
+}
+
+/**
  * One-time email to Yearly customers after the price cut (§5). The sentence
  * is the spec's, filled from the migration's own numbers.
  */
@@ -208,12 +255,22 @@ function migrationCreditEmail({ user, oldPriceEur, newPriceEur, creditDays, newE
 
 const sendMigrationCreditEmail = (details) => send(migrationCreditEmail(details));
 
+/**
+ * A ready-made HTML message (contact form, blog announcements). The caller
+ * escapes anything that came from outside. Never throws.
+ */
+const sendHtml = ({ to, subject, html, replyTo }) => send({ to, subject, html, replyTo });
+
 module.exports = {
   outbox, // test transports only
+  escapeHtml,
+  sendHtml,
   sendObservationReport,
   sendPaymentReminder,
   sendShareInvite,
   sendSuperviseeInvite,
+  sendSuperviseeLinkInvite,
+  sendPasswordReset,
   migrationCreditEmail,
   sendMigrationCreditEmail,
 };

@@ -48,7 +48,7 @@ export const STATIC_RESOURCES = [
     type: "PDF",
     price: 55,
     compareAtItems: FFC_COMPARE_AT_ITEMS,
-    url: "FFC-Bundle.zip",
+    // Its file is named on the server only (protectedContent.js).
     description:
       "Everything in the FFC series in one bundle — every guide book, every workbook, and every Domain 1 game, for less than buying them one by one. Built for parents and caretakers who want the whole teaching system at once.",
     perks: ["One-time purchase, a year of access to everything included"],

@@ -31,6 +31,8 @@ import Seo from "Utils/Seo";
 // Supervision portal (supervisees + supervisor admin views).
 import RequirePortalRole from "Pages/Portal/RequirePortalRole";
 import SetPassword from "Pages/Portal/SetPassword";
+import AcceptInvite from "Pages/Portal/AcceptInvite";
+import { ForgotPassword, ResetPassword } from "Pages/Login/ForgotPassword";
 import SuperviseeDashboard from "Pages/Portal/SuperviseeDashboard";
 import SupervisorDashboard from "Pages/Portal/SupervisorDashboard";
 import SuperviseeDetail from "Pages/Portal/SuperviseeDetail";
@@ -46,14 +48,9 @@ import ObservationReportView from "Pages/Portal/reports/ObservationReportView";
 // Domain-based game imports (Domain 1 moved)
 import { ReceptiveFunctionGame } from "Pages/Games/Domain/1/Game1";
 import { Game2 } from "Pages/Games/Domain/1/Game2";
-import { Game3 } from "Pages/Games/Domain/1/Game3";
-import { Game4 } from "Pages/Games/Domain/1/Game4";
-import { Game5 } from "Pages/Games/Domain/1/Game5";
-import { Game6 } from "Pages/Games/Domain/1/Game6";
-import { Game7 } from "Pages/Games/Domain/1/Game7";
-import { Game8 } from "Pages/Games/Domain/1/Game8";
-import { Game9 } from "Pages/Games/Domain/1/Game9";
-import { Game10 } from "Pages/Games/Domain/1/Game10";
+// Levels 3-10 are paid: their code is loaded from the backend after a
+// purchase check, never bundled here (PremiumGame.jsx).
+import PremiumGame from "Pages/Games/Domain/1/PremiumGame";
 
 // /games/free/<slug> -> /games/play/<slug>
 function OldFreeGame() {
@@ -104,6 +101,8 @@ function App() {
             />
             <Route path="/blogs/:id" element={<BlogPage />} />
             <Route path="/login" element={<><Seo title="Log in" noindex /><Login /></>} />
+            <Route path="/forgot-password" element={<><Seo title="Forgot password" noindex /><ForgotPassword /></>} />
+            <Route path="/reset-password" element={<><Seo title="Reset password" noindex /><ResetPassword /></>} />
             <Route path="/signup" element={<><Seo title="Sign up" noindex /><Login /></>} />
             <Route path="/account" element={<><Seo title="My account" noindex /><Account /></>} />
             <Route
@@ -146,14 +145,14 @@ function App() {
               element={<RequireLogin><ReceptiveFunctionGame /></RequireLogin>}
             />
             <Route path="/games/domain/1/2" element={<RequireLogin><Game2 /></RequireLogin>} />
-            <Route path="/games/domain/1/3" element={<RequireLogin><Game3 /></RequireLogin>} />
-            <Route path="/games/domain/1/4" element={<RequireLogin><Game4 /></RequireLogin>} />
-            <Route path="/games/domain/1/5" element={<RequireLogin><Game5 /></RequireLogin>} />
-            <Route path="/games/domain/1/6" element={<RequireLogin><Game6 /></RequireLogin>} />
-            <Route path="/games/domain/1/7" element={<RequireLogin><Game7 /></RequireLogin>} />
-            <Route path="/games/domain/1/8" element={<RequireLogin><Game8 /></RequireLogin>} />
-            <Route path="/games/domain/1/9" element={<RequireLogin><Game9 /></RequireLogin>} />
-            <Route path="/games/domain/1/10" element={<RequireLogin><Game10 /></RequireLogin>} />
+            <Route path="/games/domain/1/3" element={<RequireLogin><PremiumGame gameId={3} title="Find the Feature" /></RequireLogin>} />
+            <Route path="/games/domain/1/4" element={<RequireLogin><PremiumGame gameId={4} title="Feature Quest" /></RequireLogin>} />
+            <Route path="/games/domain/1/5" element={<RequireLogin><PremiumGame gameId={5} title="Class Match" /></RequireLogin>} />
+            <Route path="/games/domain/1/6" element={<RequireLogin><PremiumGame gameId={6} /></RequireLogin>} />
+            <Route path="/games/domain/1/7" element={<RequireLogin><PremiumGame gameId={7} /></RequireLogin>} />
+            <Route path="/games/domain/1/8" element={<RequireLogin><PremiumGame gameId={8} /></RequireLogin>} />
+            <Route path="/games/domain/1/9" element={<RequireLogin><PremiumGame gameId={9} /></RequireLogin>} />
+            <Route path="/games/domain/1/10" element={<RequireLogin><PremiumGame gameId={10} /></RequireLogin>} />
             {/* Games library (games/manifest.json): login required to play;
                 the API enforces it too. */}
             <Route path="/games/play/:slug" element={<GamePlayer />} />
@@ -191,6 +190,7 @@ function App() {
                 offer; the API enforces the same rules independently, so a
                 hand-typed URL gets a 403, not someone else's data. */}
             <Route path="/portal/set-password" element={<><Seo title="Set password" noindex /><SetPassword /></>} />
+            <Route path="/portal/invite" element={<><Seo title="Supervision invitation" noindex /><AcceptInvite /></>} />
             {/* Plan checkout: shows the new end date, then PayFast. Sends
                 signed-out visitors to log in with the plan kept. */}
             <Route path="/checkout" element={<><Seo title="Checkout" noindex /><Checkout /></>} />

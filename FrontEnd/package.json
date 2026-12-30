@@ -43,8 +43,10 @@
   },
   "scripts": {
     "start": "react-scripts start",
+    "prebuild": "node scripts/check-build-secrets.js --env && node scripts/build-premium-games.js",
     "build": "react-scripts build",
-    "postbuild": "node scripts/prerender.js",
+    "build:premium": "node scripts/build-premium-games.js",
+    "postbuild": "node scripts/remove-sourcemaps.js && node scripts/check-build-secrets.js --build && node scripts/prerender.js",
     "test": "react-scripts test",
     "eject": "react-scripts eject"
   },
@@ -67,6 +69,7 @@
     ]
   },
   "devDependencies": {
+    "esbuild": "0.25.12",
     "puppeteer": "^24.43.1",
     "tailwindcss": "^3.4.17"
   },
@@ -76,6 +79,13 @@
     },
     "react-intersection-observer": {
       "react": "^18.3.1"
+    },
+    "nth-check": "^2.1.1",
+    "underscore": "^1.13.9",
+    "@babel/plugin-transform-modules-systemjs": "^7.29.18",
+    "websocket-driver": "^0.8.3",
+    "draft-js": {
+      "immutable": "~3.8.4"
     }
   }
 }

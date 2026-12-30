@@ -9,6 +9,9 @@ const User = require("../Schema/User");
 const { summary: planSummary } = require("../Services/entitlements");
 const { planContextFor } = require("../Services/planContext");
 const SupervisionShare = require("../Schema/SupervisionShare");
+const { securityLog } = require("../Services/securityLog");
+const PasswordReset = require("../Schema/PasswordReset");
+const { sendPasswordReset } = require("../Services/mailer");
 
 const router = express.Router();
 
@@ -57,33 +60,78 @@ function readCookie(req, name) {
 const AVATAR_DIR = path.join(__dirname, "..", "uploads", "avatars");
 fs.mkdirSync(AVATAR_DIR, { recursive: true });
 
+// Avatars are served publicly from /uploads, on our own domain, so only
+// plain raster images: never SVG or anything a browser could run. The saved
+// extension comes from this list, not from the uploaded file's name.
+const AVATAR_TYPES = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/gif": ".gif",
+  "image/webp": ".webp",
+};
+
 const avatarUpload = multer({
   storage: multer.diskStorage({
     destination: AVATAR_DIR,
     filename: (req, file, cb) => {
-      const ext = path.extname(file.originalname).toLowerCase();
-      cb(null, `${req.user._id}-${crypto.randomBytes(6).toString("hex")}${ext}`);
+      cb(null, `${req.user._id}-${crypto.randomBytes(6).toString("hex")}${AVATAR_TYPES[file.mimetype]}`);
     },
   }),
-  limits: { fileSize: 5 * 1024 * 1024 },
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
   fileFilter: (req, file, cb) => {
-    if (!file.mimetype.startsWith("image/")) {
-      return cb(new Error("Only image files are allowed"));
+    if (!AVATAR_TYPES[file.mimetype]) {
+      return cb(new Error("Please upload a JPG, PNG, GIF or WebP image"));
     }
     cb(null, true);
   },
 });
 
+// First bytes of each allowed type, checked after upload: the browser's
+// stated type alone is easy to fake.
+function looksLikeImage(filePath) {
+  let header;
+  try {
+    const fd = fs.openSync(filePath, "r");
+    header = Buffer.alloc(12);
+    fs.readSync(fd, header, 0, 12, 0);
+    fs.closeSync(fd);
+  } catch {
+    return false;
+  }
+  const hex = header.toString("hex");
+  return (
+    hex.startsWith("ffd8ff") || // JPEG
+    hex.startsWith("89504e470d0a1a0a") || // PNG
+    hex.startsWith("474946383761") || hex.startsWith("474946383961") || // GIF
+    (header.toString("ascii", 0, 4) === "RIFF" && header.toString("ascii", 8, 12) === "WEBP")
+  );
+}
+
+const MIN_PASSWORD = 8;
+const MAX_PASSWORD = 128; // bcrypt ignores anything past 72 bytes anyway
+const EMAIL_RE = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
+
 // Manual Register
 router.post("/register", async (req, res) => {
-  const { name, email, password } = req.body;
+  const { name, email, password } = req.body || {};
+  if (typeof name !== "string" || !name.trim() || name.length > 100) {
+    return res.status(400).json({ message: "Please enter your name" });
+  }
+  if (typeof email !== "string" || email.length > 254 || !EMAIL_RE.test(email.trim())) {
+    return res.status(400).json({ message: "Please enter a valid email address" });
+  }
+  if (typeof password !== "string" || password.length < MIN_PASSWORD || password.length > MAX_PASSWORD) {
+    return res
+      .status(400)
+      .json({ message: `Password must be at least ${MIN_PASSWORD} characters long` });
+  }
 
   try {
-    let user = await User.findOne({ email });
+    let user = await User.findOne({ email: email.trim() });
     if (user) return res.status(400).json({ message: "User already exists" });
 
     const hashed = await bcrypt.hash(password, 10);
-    user = new User({ name, email, password: hashed });
+    user = new User({ name: name.trim(), email: email.trim(), password: hashed });
     await user.save();
 
     // Signed in straight away (sign-up has no email verification), so a plan
@@ -102,10 +150,15 @@ router.post("/register", async (req, res) => {
 
 // Manual Login
 router.post("/login", (req, res, next) => {
+  const { email, password } = req.body || {};
+  if (typeof email !== "string" || typeof password !== "string" || !email || !password) {
+    return res.status(400).json({ message: "Please enter your email and password" });
+  }
   passport.authenticate("local", (err, user, info) => {
     if (err) return next(err);
     if (!user) {
-      return res.status(400).json({ message: info.message });
+      securityLog("login_failed", req);
+      return res.status(400).json({ message: info?.message || "Invalid email or password" });
     }
     req.logIn(user, (err) => {
       if (err) return next(err);
@@ -238,15 +291,19 @@ router.patch("/profile", ensureAuth, async (req, res) => {
 router.post("/change-password", ensureAuth, async (req, res) => {
   const { currentPassword, newPassword } = req.body || {};
 
-  if (!newPassword || newPassword.length < 6) {
+  if (typeof newPassword !== "string" || newPassword.length < MIN_PASSWORD || newPassword.length > MAX_PASSWORD) {
     return res
       .status(400)
-      .json({ message: "New password must be at least 6 characters long" });
+      .json({ message: `New password must be at least ${MIN_PASSWORD} characters long` });
   }
 
   if (req.user.password) {
-    const isMatch = await bcrypt.compare(currentPassword || "", req.user.password);
+    const isMatch = await bcrypt.compare(
+      typeof currentPassword === "string" ? currentPassword : "",
+      req.user.password,
+    );
     if (!isMatch) {
+      securityLog("password_change_failed", req);
       return res.status(400).json({ message: "Current password is incorrect" });
     }
   }
@@ -256,15 +313,116 @@ router.post("/change-password", ensureAuth, async (req, res) => {
   // is locked out of the portal until they replace it; this is where that
   // lock lifts.
   req.user.mustChangePassword = false;
+  // Signs the account out everywhere else; this browser signs in again below.
+  req.user.sessionVersion = (req.user.sessionVersion || 0) + 1;
   await req.user.save();
-  res.json({ message: "Password updated" });
+  await PasswordReset.updateMany({ userId: req.user._id, usedAt: null }, { $set: { usedAt: new Date() } });
+  req.login(req.user, (err) => {
+    if (err) return res.status(500).json({ message: "Something went wrong" });
+    res.json({ message: "Password updated" });
+  });
+});
+
+/* ------------------------------------------------------------------ *
+ * Forgot password
+ *
+ * POST /auth/forgot-password { email } always gives the same answer, so it
+ * can't be used to find out who has an account; the email is sent in the
+ * background so the response time doesn't tell either. The link's token is
+ * random (256 bits), stored only as a SHA-256, works once, and expires after
+ * PasswordReset.RESET_MINUTES. Asking again replaces the earlier link.
+ * Rate limited per IP and per address (app.js).
+ *
+ * POST /auth/reset-password { token, password } sets the new password, ends
+ * every existing session for the account, and lifts a supervisor-issued
+ * temporary password.
+ * ------------------------------------------------------------------ */
+const FORGOT_REPLY =
+  "If an account exists for that email, we've sent a link to reset its password. Please check your inbox and spam folder.";
+const RESET_INVALID = "This reset link is invalid or has expired. Please ask for a new one.";
+const RESET_TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
+const hashResetToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
+const escapeForRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+router.post("/forgot-password", async (req, res, next) => {
+  try {
+    const raw = req.body?.email;
+    if (typeof raw !== "string" || raw.length > 254 || !EMAIL_RE.test(raw.trim())) {
+      return res.status(400).json({ message: "Please enter a valid email address" });
+    }
+    const email = raw.trim().toLowerCase();
+    const user = await User.findOne({ email: new RegExp(`^${escapeForRegex(email)}$`, "i") });
+    if (user) {
+      await PasswordReset.deleteMany({ userId: user._id, usedAt: null });
+      const token = crypto.randomBytes(32).toString("base64url");
+      await PasswordReset.create({
+        userId: user._id,
+        tokenHash: hashResetToken(token),
+        expiresAt: new Date(Date.now() + PasswordReset.RESET_MINUTES * 60 * 1000),
+      });
+      // Not awaited: the reply must take as long with or without an account.
+      sendPasswordReset({ user: { name: user.name, email: user.email }, token, minutes: PasswordReset.RESET_MINUTES })
+        .then((sent) => { if (!sent) console.warn(`[AUTH] reset email not sent for user ${user._id}`); })
+        .catch(() => {});
+      securityLog("password_reset_requested", req, { userId: String(user._id) });
+    } else {
+      securityLog("password_reset_unknown_email", req);
+    }
+    res.json({ message: FORGOT_REPLY });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post("/reset-password", async (req, res, next) => {
+  try {
+    const { token, password } = req.body || {};
+    if (typeof token !== "string" || !RESET_TOKEN_RE.test(token)) {
+      securityLog("password_reset_invalid", req);
+      return res.status(400).json({ message: RESET_INVALID });
+    }
+    if (typeof password !== "string" || password.length < MIN_PASSWORD || password.length > MAX_PASSWORD) {
+      return res.status(400).json({ message: `Password must be ${MIN_PASSWORD} to ${MAX_PASSWORD} characters long` });
+    }
+    // Used up here, before anything else, so the same link can't win twice.
+    const reset = await PasswordReset.findOneAndUpdate(
+      { tokenHash: hashResetToken(token), usedAt: null, expiresAt: { $gt: new Date() } },
+      { $set: { usedAt: new Date() } },
+      { new: true },
+    );
+    if (!reset) {
+      securityLog("password_reset_invalid", req);
+      return res.status(400).json({ message: RESET_INVALID });
+    }
+    const hash = await bcrypt.hash(password, 10);
+    const result = await User.updateOne(
+      { _id: reset.userId },
+      { $set: { password: hash, mustChangePassword: false }, $inc: { sessionVersion: 1 } },
+    );
+    if (!result.matchedCount) return res.status(400).json({ message: RESET_INVALID });
+    // Any other links still out for this account stop working too.
+    await PasswordReset.updateMany({ userId: reset.userId, usedAt: null }, { $set: { usedAt: new Date() } });
+    securityLog("password_reset_done", req, { userId: String(reset.userId) });
+    res.json({ message: "Your password has been changed. Please sign in with your new password." });
+  } catch (err) {
+    next(err);
+  }
 });
 
 // Upload/replace the caller's profile picture.
 router.post("/avatar", ensureAuth, (req, res) => {
   avatarUpload.single("avatar")(req, res, async (err) => {
-    if (err) return res.status(400).json({ message: err.message });
+    if (err) {
+      return res.status(400).json({
+        message: err.code === "LIMIT_FILE_SIZE" ? "The image must be under 5 MB" : err.message,
+      });
+    }
     if (!req.file) return res.status(400).json({ message: "No file uploaded" });
+    if (!looksLikeImage(req.file.path)) {
+      fs.unlink(req.file.path, () => {});
+      securityLog("avatar_rejected", req, { mimetype: req.file.mimetype });
+      return res.status(400).json({ message: "Please upload a JPG, PNG, GIF or WebP image" });
+    }
 
     const previousPfp = req.user.pfp;
     req.user.pfp = `${backendBase()}/uploads/avatars/${req.file.filename}`;
