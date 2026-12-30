@@ -1,0 +1,35 @@
+# Backend tests on Linux (in-memory MongoDB; no secrets, no real services).
+# Linux matters: the symlink test in security.content.test.js is skipped on
+# Windows.
+name: Backend tests
+
+on:
+  push:
+    branches: [master, "security/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: BackEnd
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: BackEnd/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+        env:
+          MAIL_TRANSPORT: json
+      - name: No high or critical advisories in production dependencies
+        run: npm audit --omit=dev --audit-level=high

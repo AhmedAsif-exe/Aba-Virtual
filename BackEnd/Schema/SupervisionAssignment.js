@@ -130,8 +130,12 @@ supervisionAssignmentSchema.pre("validate", function syncCompletedAt() {
     this.completedAt = null;
   }
 
+  // A new rating is dated now. A new assignment created with its own
+  // `ratedAt` (imports, tests) keeps it; no route accepts ratedAt from users.
   if (this.rating == null) this.ratedAt = null;
-  else if (this.isModified("rating") || !this.ratedAt) this.ratedAt = new Date();
+  else if (!this.ratedAt || (this.isModified("rating") && !(this.isNew && this.isModified("ratedAt")))) {
+    this.ratedAt = new Date();
+  }
 });
 
 const SupervisionAssignment = mongoose.model(

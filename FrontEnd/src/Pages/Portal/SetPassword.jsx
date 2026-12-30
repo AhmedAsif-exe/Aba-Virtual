@@ -39,8 +39,8 @@ export default function SetPassword() {
   const handleSubmit = async (event) => {
     event.preventDefault();
 
-    if (newPassword.length < 6) {
-      toast.error("New password must be at least 6 characters long");
+    if (newPassword.length < 8) {
+      toast.error("New password must be at least 8 characters long");
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -90,7 +90,7 @@ export default function SetPassword() {
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
             autoComplete="new-password"
-            helperText="At least 6 characters"
+            helperText="At least 8 characters"
             required
             fullWidth
           />

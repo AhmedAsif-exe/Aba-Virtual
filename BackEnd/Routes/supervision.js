@@ -35,7 +35,11 @@ const {
   sendPaymentReminder,
   sendShareInvite,
   sendSuperviseeInvite,
+  sendSuperviseeLinkInvite,
 } = require("../Services/mailer");
+const SupervisionInvite = require("../Schema/SupervisionInvite");
+const { limit } = require("../Services/entitlements");
+const { securityLog } = require("../Services/securityLog");
 const {
   normalizeWeekStart,
   buildSummary,
@@ -1294,15 +1298,18 @@ router.post("/supervisees", ensureAuth, ensureSupervisor, requireActivePass, req
     let tempPassword = null;
 
     if (user) {
-      if (user.portalRole === "supervisor") {
-        return res.status(400).json({ message: "That account is a supervisor account" });
+      // An account that already exists is never changed or linked here: its
+      // owner gets an invitation and decides (SupervisionInvite, the
+      // /invites routes below). The answer is the same whatever kind of
+      // account it is, so this form can't be used to learn who is a
+      // supervisor or an admin; an account that can't be a supervisee is
+      // refused when its owner tries to accept.
+      if (String(user._id) === String(req.user._id)) {
+        return res.status(400).json({ message: "You can't add your own account" });
       }
-      const existing = await SuperviseeProfile.findOne({ userId: user._id });
-      if (existing) {
-        return res.status(409).json({ message: "That person is already a supervisee" });
-      }
-      user.portalRole = "supervisee";
-      await user.save();
+      const mine = await SuperviseeProfile.exists({ userId: user._id, supervisorId: req.user._id });
+      if (mine) return res.status(409).json({ message: "That person is already your supervisee" });
+      return inviteExistingAccount(req, res, { user, name, email, board, requiredTotalHours, supervisionStartDate });
     } else {
       tempPassword = generateTempPassword();
       user = await User.create({
@@ -1311,6 +1318,7 @@ router.post("/supervisees", ensureAuth, ensureSupervisor, requireActivePass, req
         password: await bcrypt.hash(tempPassword, 10),
         portalRole: "supervisee",
         mustChangePassword: true,
+        createdBySupervisorId: req.user._id,
       });
     }
 
@@ -1347,6 +1355,204 @@ router.post("/supervisees", ensureAuth, ensureSupervisor, requireActivePass, req
     if (err?.code === 11000) {
       return res.status(409).json({ message: "That person is already a supervisee" });
     }
+    next(err);
+  }
+});
+
+/* ------------------------------------------------------------------ *
+ * Invitations for accounts that already exist
+ *
+ * "Add supervisee" with the email of an existing account sends its owner an
+ * invitation instead of linking it. Accepting needs that account signed in;
+ * until then the supervisor sees only the email they typed, marked pending.
+ * The token travels in the body (never a URL the server logs) and only its
+ * SHA-256 is stored.
+ * ------------------------------------------------------------------ */
+
+const hashInviteToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
+const INVITE_TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
+const INVITE_GONE = "This invitation is no longer valid. Ask your supervisor to send a new one.";
+
+async function inviteExistingAccount(req, res, { user, name, email, board, requiredTotalHours, supervisionStartDate }) {
+  // A new invite replaces any earlier one from this supervisor to this account.
+  await SupervisionInvite.updateMany(
+    { supervisorId: req.user._id, userId: user._id, status: "pending" },
+    { $set: { status: "cancelled", respondedAt: new Date() } },
+  );
+  const token = crypto.randomBytes(32).toString("base64url");
+  const invite = await SupervisionInvite.create({
+    supervisorId: req.user._id,
+    userId: user._id,
+    email: user.email,
+    tokenHash: hashInviteToken(token),
+    expiresAt: new Date(Date.now() + SupervisionInvite.INVITE_DAYS * 24 * 60 * 60 * 1000),
+    profile: {
+      name,
+      boardId: board._id,
+      requiredTotalHours,
+      supervisionRatio: (req.body?.supervisionRatio || board.defaultRatio || "").trim(),
+      supervisionStartDate,
+      contactPhone: (req.body?.contactPhone || "").trim(),
+      supervisorNotes: req.body?.supervisorNotes || "",
+    },
+  });
+  const inviteEmailSent = await sendSuperviseeLinkInvite({
+    // The name the supervisor typed, not the account's own.
+    supervisee: { name, email: user.email },
+    supervisor: { name: req.user.name, email: req.user.email },
+    token,
+    expiresAt: invite.expiresAt,
+  });
+  console.log(`[SUPERVISION] supervisor ${req.user._id} invited an existing account (invite ${invite._id})`);
+  return res.status(202).json({
+    invitePending: true,
+    invite: invite.toSupervisorJSON(),
+    inviteEmailSent,
+    tempPassword: null,
+    linkedExistingAccount: false,
+    email,
+  });
+}
+
+/** The open invite this token names, for the signed-in account only. */
+async function openInviteFor(req) {
+  const token = req.body?.token;
+  if (typeof token !== "string" || !INVITE_TOKEN_RE.test(token)) return null;
+  const invite = await SupervisionInvite.findOne({ tokenHash: hashInviteToken(token) });
+  if (!invite || !invite.isOpen()) return null;
+  if (String(invite.userId) !== String(req.user._id)) {
+    // A real token used from another account: someone forwarded or stole it.
+    securityLog("supervision_invite_wrong_account", req, { inviteId: String(invite._id) });
+    return null;
+  }
+  return invite;
+}
+
+/** Supervisor's free slots and active plan, checked again at acceptance. */
+async function supervisorCanTake(supervisor) {
+  const ctx = await planContextFor(supervisor._id);
+  if (!canWrite(supervisor, ctx)) return false;
+  const max = limit(supervisor, "max_active_supervisees", ctx);
+  if (!Number.isFinite(max)) return true;
+  const active = await SuperviseeProfile.countDocuments({ supervisorId: supervisor._id, archivedAt: null });
+  return active < max;
+}
+
+// The invitee, signed in: who is asking, before choosing.
+router.post("/invites/view", ensureAuth, async (req, res, next) => {
+  try {
+    const invite = await openInviteFor(req);
+    if (!invite) return res.status(404).json({ message: INVITE_GONE });
+    const supervisor = await User.findById(invite.supervisorId).select("name email").lean();
+    if (!supervisor) return res.status(404).json({ message: INVITE_GONE });
+    res.json({
+      supervisor: { name: supervisor.name || "", email: supervisor.email },
+      expiresAt: invite.expiresAt,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post("/invites/accept", ensureAuth, async (req, res, next) => {
+  try {
+    const invite = await openInviteFor(req);
+    if (!invite) return res.status(404).json({ message: INVITE_GONE });
+
+    const me = await User.findById(req.user._id);
+    if (!me || me.siteAdmin || me.portalRole === "supervisor") {
+      return res.status(409).json({ message: "This account can't be added as a supervisee." });
+    }
+    if (await SuperviseeProfile.exists({ userId: me._id })) {
+      return res.status(409).json({ message: "Your account is already linked to a supervisor." });
+    }
+    const supervisor = await User.findById(invite.supervisorId);
+    if (!supervisor || supervisor.portalRole !== "supervisor") {
+      return res.status(404).json({ message: INVITE_GONE });
+    }
+    if (!(await supervisorCanTake(supervisor))) {
+      return res.status(409).json({
+        message: "Your supervisor can't add supervisees right now. Ask them to check their plan, then try again.",
+      });
+    }
+    if (!(await SupervisionBoard.exists({ _id: invite.profile.boardId }))) {
+      return res.status(404).json({ message: INVITE_GONE });
+    }
+
+    // Claim it first, so the same link can't be accepted twice at once.
+    const claimed = await SupervisionInvite.findOneAndUpdate(
+      { _id: invite._id, status: "pending", expiresAt: { $gt: new Date() } },
+      { $set: { status: "accepted", respondedAt: new Date() } },
+      { new: true },
+    );
+    if (!claimed) return res.status(404).json({ message: INVITE_GONE });
+
+    let profile;
+    try {
+      profile = await SuperviseeProfile.create({
+        userId: me._id,
+        supervisorId: supervisor._id,
+        boardId: invite.profile.boardId,
+        requiredTotalHours: invite.profile.requiredTotalHours,
+        supervisionRatio: invite.profile.supervisionRatio,
+        supervisionStartDate: invite.profile.supervisionStartDate,
+        contactPhone: invite.profile.contactPhone,
+        supervisorNotes: invite.profile.supervisorNotes,
+      });
+    } catch (err) {
+      await SupervisionInvite.updateOne({ _id: invite._id }, { $set: { status: "pending", respondedAt: null } });
+      if (err?.code === 11000) {
+        return res.status(409).json({ message: "Your account is already linked to a supervisor." });
+      }
+      throw err;
+    }
+    // Only ever from no role to supervisee; never touches another role.
+    await User.updateOne({ _id: me._id, portalRole: { $in: [null, "supervisee"] } }, { $set: { portalRole: "supervisee" } });
+    console.log(`[SUPERVISION] user ${me._id} accepted invite ${invite._id} (supervisor ${supervisor._id})`);
+    res.json({ message: "You're now linked to your supervisor.", superviseeId: String(profile._id) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post("/invites/decline", ensureAuth, async (req, res, next) => {
+  try {
+    const invite = await openInviteFor(req);
+    if (!invite) return res.status(404).json({ message: INVITE_GONE });
+    await SupervisionInvite.updateOne(
+      { _id: invite._id, status: "pending" },
+      { $set: { status: "declined", respondedAt: new Date() } },
+    );
+    res.json({ message: "Invitation declined." });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// The supervisor's own invitations that are still waiting.
+router.get("/invites", ensureAuth, ensureSupervisor, async (req, res, next) => {
+  try {
+    const invites = await SupervisionInvite.find({
+      supervisorId: req.user._id,
+      status: "pending",
+      expiresAt: { $gt: new Date() },
+    }).sort({ createdAt: -1 });
+    res.json({ invites: invites.map((i) => i.toSupervisorJSON()) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete("/invites/:inviteId", ensureAuth, ensureSupervisor, async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.inviteId)) return res.status(404).json({ message: "Invitation not found" });
+    const result = await SupervisionInvite.updateOne(
+      { _id: req.params.inviteId, supervisorId: req.user._id, status: "pending" },
+      { $set: { status: "cancelled", respondedAt: new Date() } },
+    );
+    if (!result.matchedCount) return res.status(404).json({ message: "Invitation not found" });
+    res.json({ message: "Invitation cancelled" });
+  } catch (err) {
     next(err);
   }
 });
@@ -1455,7 +1661,7 @@ router.delete("/supervisees/:id", ensureAuth, ensureSupervisor, requireActivePas
       { $set: { portalRole: null } },
     );
 
-    console.log(`[SUPERVISION] supervisor ${req.user.email} deleted supervisee ${profile._id}`);
+    console.log(`[SUPERVISION] supervisor ${req.user._id} deleted supervisee ${profile._id}`);
     res.json({ message: "Supervisee deleted" });
   } catch (err) {
     next(err);
@@ -1527,6 +1733,22 @@ router.post(
     try {
       const user = await User.findById(req.profile.userId);
       if (!user) return notFound(res);
+
+      // Only a login this supervisor created: either recorded as theirs, or
+      // (accounts from before that was recorded) still on the temporary
+      // password the supervisor was given. An existing customer's account
+      // that was merely linked as a supervisee can never be reset here,
+      // otherwise linking any email would be an account takeover.
+      const createdHere = user.createdBySupervisorId
+        ? String(user.createdBySupervisorId) === String(req.user._id)
+        : user.mustChangePassword === true && String(req.profile.supervisorId) === String(req.user._id);
+      if (!createdHere || user.siteAdmin === true || user.portalRole === "supervisor") {
+        securityLog("supervisee_reset_denied", req, { superviseeUser: user._id });
+        return res.status(403).json({
+          message:
+            "This person signed up for their own ABA Virtual account, so only they can change its password. Ask them to use their own login.",
+        });
+      }
 
       const tempPassword = generateTempPassword();
       user.password = await bcrypt.hash(tempPassword, 10);

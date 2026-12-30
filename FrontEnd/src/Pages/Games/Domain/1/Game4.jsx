@@ -11,6 +11,7 @@ import { QUESTIONS_PER_RUN } from './GameConfig';
 import BackToGames from './BackToGames';
 import { useGameAccessGuard } from './useGameAccessGuard';
 import GameLoadingScreen from './GameLoadingScreen';
+import { premiumAsset } from './premiumAssets';
 
 // Game 4 — Feature Select-All (like Game 2 but by feature)
 // - 20 rounds
@@ -129,7 +130,7 @@ const GameBoard = styled(Paper)(({ theme }) => ({
   maxWidth: '1000px',
   minWidth: '280px',
   aspectRatio: '4/3',
-  backgroundImage: 'url(/Games/backgrounds/junglebg.jpg)',
+  backgroundImage: `url(${premiumAsset('junglebg.jpg')})`,
   backgroundSize: 'cover',
   backgroundPosition: 'center',
   borderRadius: '16px',

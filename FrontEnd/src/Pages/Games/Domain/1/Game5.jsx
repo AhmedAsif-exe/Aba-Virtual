@@ -9,6 +9,7 @@ import { QUESTIONS_PER_RUN } from './GameConfig';
 import BackToGames from './BackToGames';
 import { useGameAccessGuard } from './useGameAccessGuard';
 import GameLoadingScreen from './GameLoadingScreen';
+import { premiumAsset } from './premiumAssets';
 
 // Game 5 — Classify the Item (MCQ)
 // Uses Class mapping for item -> class questions
@@ -118,7 +119,7 @@ const GameBoard = styled(Paper)(({ theme }) => ({
   maxWidth: '1000px',
   minWidth: '280px',
   aspectRatio: '4/3',
-  backgroundImage: 'url(/Games/backgrounds/checkers.jpg)',
+  backgroundImage: `url(${premiumAsset('checkers.jpg')})`,
   backgroundSize: 'cover',
   backgroundPosition: 'center',
   borderRadius: '16px',

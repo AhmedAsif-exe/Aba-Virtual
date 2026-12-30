@@ -1,138 +1,186 @@
 const express = require("express");
+const mongoose = require("mongoose");
+const sanitizeHtml = require("sanitize-html");
 const router = express.Router();
-const User = require("../Schema/User");
 const Comment = require("../Schema/Comment");
+const { ensureAuth } = require("../Middleware/auth");
+const { securityLog } = require("../Services/securityLog");
+
+// The comment box (react-comments-section) sends a little HTML and the page
+// renders it as HTML, so only simple formatting survives, on the way in and
+// again on the way out (older comments were stored unfiltered).
+const SANITIZE = {
+  allowedTags: ["p", "br", "strong", "b", "em", "i", "u", "s", "ul", "ol", "li", "blockquote", "code", "pre", "a"],
+  allowedAttributes: { a: ["href", "target", "rel"] },
+  allowedSchemes: ["http", "https", "mailto"],
+  allowProtocolRelative: false,
+  transformTags: {
+    a: sanitizeHtml.simpleTransform("a", { target: "_blank", rel: "noopener noreferrer nofollow" }),
+  },
+};
+const clean = (html) => sanitizeHtml(String(html ?? ""), SANITIZE);
+const escapeHtml = (value) =>
+  String(value ?? "").replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+  );
+
+const MAX_TEXT = 5000;
+// Sanity document ids (the blog post a comment belongs to).
+const isBlogId = (id) => typeof id === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(id);
+const isId = (id) => typeof id === "string" && mongoose.isValidObjectId(id);
+
+/** Cleaned text, or null when nothing readable is left. */
+function acceptText(raw) {
+  if (typeof raw !== "string" || raw.length > MAX_TEXT) return null;
+  const html = clean(raw).trim();
+  const visible = sanitizeHtml(html, { allowedTags: [], allowedAttributes: {} }).trim();
+  return visible ? html : null;
+}
+
+const isAdmin = (req) => req.user?.siteAdmin === true;
+const canChange = (req, comment) => isAdmin(req) || String(comment.userId) === String(req.user._id);
+
 router.get("/:blogId", async (req, res) => {
   try {
     const { blogId } = req.params;
+    if (!isBlogId(blogId)) return res.status(400).json({ error: "Invalid post" });
 
-    // Fetch and populate user data
     const allComments = await Comment.find({ blogId })
       .populate("userId", "_id name pfp")
       .populate({
         path: "repliedToCommentId",
         populate: { path: "userId", select: "_id name" },
       })
-
       .sort({ timestamp: 1 })
       .lean();
     const commentMap = {};
     const topLevelComments = [];
     allComments.forEach((comment) => {
-      const formatted = {
+      const text = clean(comment.text);
+      const replyTo = comment.repliedToCommentId?.userId?.name;
+      commentMap[comment._id.toString()] = {
         comId: comment._id,
         userId: comment.userId?._id,
         fullName: comment.userId?.name,
         avatarUrl: comment.userId?.pfp,
-        text: comment.repliedToCommentId
-          ? comment.text.replace(
-              /<p>/,
-              `<p>@${comment.repliedToCommentId.userId.name} `
-            )
-          : comment.text,
+        text: replyTo ? text.replace(/<p>/, `<p>@${escapeHtml(replyTo)} `) : text,
         parentOfRepliedCommentId: comment.parentOfRepliedCommentId,
-        repliedToCommentId:
-          comment.repliedToCommentId?._id || comment.repliedToCommentId,
+        repliedToCommentId: comment.repliedToCommentId?._id || comment.repliedToCommentId,
         timestamp: comment.timestamp,
         userProfile: "#",
         replies: [],
       };
-
-      commentMap[comment._id.toString()] = formatted;
     });
 
     Object.values(commentMap).forEach((comment) => {
       if (comment.repliedToCommentId) {
-        const parent =
-          commentMap[
-            comment.parentOfRepliedCommentId || comment.repliedToCommentId
-          ];
-        if (parent) {
-          parent.replies.push(comment); // ✅ Correct (formatted)
-        }
+        const parent = commentMap[comment.parentOfRepliedCommentId || comment.repliedToCommentId];
+        if (parent) parent.replies.push(comment);
       } else {
-        topLevelComments.push(comment); // ✅ Correct (formatted)
+        topLevelComments.push(comment);
       }
     });
     res.json(topLevelComments);
   } catch (err) {
-    console.error(err);
+    console.error("[COMMENTS] fetch failed:", err.message);
     res.status(500).json({ error: "Failed to fetch comments" });
   }
 });
-// ➕ Submit a new comment
 
-router.post("/", async (req, res) => {
-  const { blogId, userId, text } = req.body;
+// New comment. The author is whoever is signed in; a `userId` in the body is
+// ignored, so nobody can post as someone else.
+router.post("/", ensureAuth, async (req, res) => {
+  const { blogId } = req.body || {};
+  if (!isBlogId(blogId)) return res.status(400).json({ error: "Invalid post" });
+  const text = acceptText(req.body?.text);
+  if (!text) return res.status(400).json({ error: `Write a comment (up to ${MAX_TEXT} characters)` });
   try {
-    const newComment = new Comment({
+    const comment = await Comment.create({
       blogId,
-      userId,
+      userId: req.user._id,
       text,
       parentOfRepliedCommentId: null,
       repliedToCommentId: null,
     });
-    await newComment.save();
-    res.status(201).json(newComment);
+    res.status(201).json(comment);
   } catch (err) {
-    res.status(400).json({ error: err.message });
+    console.error("[COMMENTS] create failed:", err.message);
+    res.status(500).json({ error: "Could not save the comment" });
   }
 });
 
-// ↪️ Reply to a comment
-router.post("/reply", async (req, res) => {
-  const { blogId, userId, text, parentOfRepliedCommentId, repliedToCommentId } =
-    req.body;
+// Reply to a comment on the same post.
+router.post("/reply", ensureAuth, async (req, res) => {
+  const { blogId, parentOfRepliedCommentId, repliedToCommentId } = req.body || {};
+  if (!isBlogId(blogId)) return res.status(400).json({ error: "Invalid post" });
+  if (!isId(repliedToCommentId)) return res.status(400).json({ error: "Invalid comment" });
+  if (parentOfRepliedCommentId != null && !isId(parentOfRepliedCommentId)) {
+    return res.status(400).json({ error: "Invalid comment" });
+  }
+  const text = acceptText(req.body?.text);
+  if (!text) return res.status(400).json({ error: `Write a reply (up to ${MAX_TEXT} characters)` });
   try {
-    const reply = new Comment({
+    const targetIds = [repliedToCommentId, parentOfRepliedCommentId].filter(Boolean);
+    const found = await Comment.countDocuments({ _id: { $in: targetIds }, blogId });
+    if (found !== new Set(targetIds.map(String)).size) {
+      return res.status(404).json({ error: "Comment not found" });
+    }
+    const reply = await Comment.create({
       blogId,
-      userId,
+      userId: req.user._id,
       text,
-      parentOfRepliedCommentId,
+      parentOfRepliedCommentId: parentOfRepliedCommentId || null,
       repliedToCommentId,
     });
-
-    await reply.save();
     res.status(201).json(reply);
   } catch (err) {
-    res.status(400).json({ error: err.message });
+    console.error("[COMMENTS] reply failed:", err.message);
+    res.status(500).json({ error: "Could not save the reply" });
   }
 });
 
-// ✏️ Edit a comment
-router.put("/:_id", async (req, res) => {
-  console.log(req.params._id, req.body.text);
+// Edit: the author only (or ABA Virtual staff).
+router.put("/:_id", ensureAuth, async (req, res) => {
+  if (!isId(req.params._id)) return res.status(404).json({ error: "Comment not found" });
+  const text = acceptText(req.body?.text);
+  if (!text) return res.status(400).json({ error: `Write a comment (up to ${MAX_TEXT} characters)` });
   try {
-    const updated = await Comment.findOneAndUpdate(
-      { _id: req.params._id },
-      { text: req.body.text },
-      { new: true }
-    );
-    if (!updated) return res.status(404).json({ error: "Comment not found" });
-    res.json(updated);
+    const comment = await Comment.findById(req.params._id);
+    if (!comment) return res.status(404).json({ error: "Comment not found" });
+    if (!canChange(req, comment)) {
+      securityLog("comment_edit_denied", req, { commentId: req.params._id });
+      return res.status(403).json({ error: "You can only edit your own comments" });
+    }
+    comment.text = text;
+    await comment.save();
+    res.json(comment);
   } catch (err) {
-    res.status(400).json({ error: err.message });
+    console.error("[COMMENTS] edit failed:", err.message);
+    res.status(500).json({ error: "Could not edit the comment" });
   }
 });
 
-// ❌ Delete a comment and its direct replies
-router.delete("/:_id", async (req, res) => {
-  console.log(req.params._id);
+// Delete a comment and its replies: the author only (or ABA Virtual staff).
+router.delete("/:_id", ensureAuth, async (req, res) => {
+  if (!isId(req.params._id)) return res.status(404).json({ error: "Comment not found" });
   try {
-    const deleted = await Comment.findOneAndDelete({ _id: req.params._id });
-    if (!deleted) return res.status(404).json({ error: "Comment not found" });
-
+    const comment = await Comment.findById(req.params._id);
+    if (!comment) return res.status(404).json({ error: "Comment not found" });
+    if (!canChange(req, comment)) {
+      securityLog("comment_delete_denied", req, { commentId: req.params._id });
+      return res.status(403).json({ error: "You can only delete your own comments" });
+    }
+    await comment.deleteOne();
     await Comment.deleteMany({
-      $or: [
-        { parentOfRepliedCommentId: req.params._id },
-        { repliedToCommentId: req.params._id },
-      ],
+      $or: [{ parentOfRepliedCommentId: comment._id }, { repliedToCommentId: comment._id }],
     });
-
     res.json({ success: true });
   } catch (err) {
-    res.status(400).json({ error: err.message });
+    console.error("[COMMENTS] delete failed:", err.message);
+    res.status(500).json({ error: "Could not delete the comment" });
   }
 });
 
 module.exports = router;
+module.exports.clean = clean;

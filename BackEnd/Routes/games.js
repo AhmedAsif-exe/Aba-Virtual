@@ -4,6 +4,15 @@ const path = require('path');
 const router = express.Router();
 const User = require('../Schema/User');
 
+// Constant-time compare for the admin key, so it can't be guessed byte by byte.
+const crypto = require('crypto');
+function sameSecret(given, expected) {
+  if (typeof given !== 'string' || typeof expected !== 'string' || !expected) return false;
+  const a = crypto.createHash('sha256').update(given).digest();
+  const b = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
 // Simple auth guard leveraging passport session
 function ensureAuth(req, res, next) {
   if (req.isAuthenticated && req.isAuthenticated()) return next();
@@ -43,8 +52,8 @@ router.get('/access/:domainId/:gameId', ensureAuth, async (req, res) => {
     return res.json({ allowed: hasAccess });
   } catch (error) {
     console.error('Error fetching fresh user data:', error);
-    // Fallback to session data
-    return res.json({ allowed: hasGameAccess(req.user, gameId) });
+    // Fail closed: a purchase that can't be checked isn't assumed.
+    return res.status(503).json({ allowed: false });
   }
 });
 
@@ -63,12 +72,8 @@ router.get('/access-map/:domainId', ensureAuth, async (req, res) => {
     res.json({ domainId, allowed });
   } catch (error) {
     console.error('Error fetching fresh user data for access map:', error);
-    // Fallback to session data
-    const allowed = [];
-    for (let i = 1; i <= 10; i++) {
-      if (i <= 2 || hasGameAccess(req.user, i)) allowed.push(i);
-    }
-    res.json({ domainId, allowed });
+    // Fail closed: only the free levels until purchases can be checked.
+    res.json({ domainId, allowed: [1, 2] });
   }
 });
 
@@ -170,7 +175,7 @@ router.post('/admin/add-bundle', async (req, res) => {
       });
     }
     
-    if (adminKey !== correctAdminKey) {
+    if (!sameSecret(adminKey, correctAdminKey)) {
       // Log suspicious activity
       console.warn(`[SECURITY] Invalid admin key attempt from IP: ${req.ip}, User-Agent: ${req.get('User-Agent')}`);
       return res.status(403).json({ 
@@ -240,7 +245,7 @@ router.post('/admin/add-game', async (req, res) => {
       });
     }
     
-    if (adminKey !== correctAdminKey) {
+    if (!sameSecret(adminKey, correctAdminKey)) {
       // Log suspicious activity
       console.warn(`[SECURITY] Invalid admin key attempt from IP: ${req.ip}, User-Agent: ${req.get('User-Agent')}`);
       return res.status(403).json({ 
@@ -286,6 +291,67 @@ router.post('/admin/add-game', async (req, res) => {
       message: 'Internal server error' 
     });
   }
+});
+
+// ---------------------------------------------------------------------------
+// Paid FFC games (Domain 1, levels 3-10). Their code is not in the website's
+// public bundle: FrontEnd/scripts/build-premium-games.js builds one script
+// per level into premium-games/ffc/, and only these routes send them, after
+// checking the session and, from the database, that the player bought the
+// level (the bundle or that level). Nothing is assumed if that check fails.
+const { securityLog } = require('../Services/securityLog');
+
+function premiumDir() {
+  return path.resolve(process.env.PREMIUM_GAMES_DIR || path.join(__dirname, '..', 'premium-games', 'ffc'));
+}
+const PREMIUM_SCRIPT = /^game([3-9]|10)\.js$/;
+// Images only the paid levels use, and the level each belongs to.
+const PREMIUM_ASSETS = {
+  'junglebg.jpg': 4,
+  'checkers.jpg': 5,
+  'hospital.jpg': 6,
+  'school.jpg': 8,
+  'forest.jpg': 9,
+};
+
+async function sendPremium(req, res, gameId, fileName, headers) {
+  let user;
+  try {
+    user = await User.findById(req.user._id).select('paidItems').lean();
+  } catch (err) {
+    console.error('[GAMES] purchase check failed:', err.message);
+    return res.status(503).json({ message: 'Please try again shortly' });
+  }
+  if (!user) return res.status(401).json({ message: 'Not authenticated' });
+  if (!hasGameAccess(user, gameId)) {
+    securityLog('premium_game_denied', req, { gameId });
+    return res.status(403).json({ message: 'This level needs to be purchased' });
+  }
+  const filePath = path.join(premiumDir(), fileName);
+  res.set({ 'X-Content-Type-Options': 'nosniff', ...headers });
+  return res.sendFile(filePath, { dotfiles: 'deny' }, (err) => {
+    if (err && !res.headersSent) res.status(404).json({ message: 'Not found' });
+  });
+}
+
+// GET /games/ffc/game3.js ... game10.js
+router.get('/ffc/:file', ensureAuth, (req, res) => {
+  const match = PREMIUM_SCRIPT.exec(req.params.file);
+  if (!match) return res.status(404).json({ message: 'Not found' });
+  return sendPremium(req, res, Number(match[1]), req.params.file, {
+    'Content-Type': 'application/javascript; charset=utf-8',
+    'Cache-Control': 'private, no-store',
+  });
+});
+
+// GET /games/ffc/assets/<image>
+router.get('/ffc/assets/:file', ensureAuth, (req, res) => {
+  const name = req.params.file;
+  if (!Object.prototype.hasOwnProperty.call(PREMIUM_ASSETS, name)) return res.status(404).json({ message: 'Not found' });
+  return sendPremium(req, res, PREMIUM_ASSETS[name], path.join('assets', name), {
+    'Content-Type': 'image/jpeg',
+    'Cache-Control': 'private, max-age=3600',
+  });
 });
 
 // ---------------------------------------------------------------------------

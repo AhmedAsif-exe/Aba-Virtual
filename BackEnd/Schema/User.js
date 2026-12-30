@@ -31,6 +31,15 @@ const userSchema = new mongoose.Schema({
   // show anything else until it is cleared.
   mustChangePassword: { type: Boolean, default: false },
 
+  // The supervisor whose "Add supervisee" created this login. Only that
+  // supervisor may reset its password; an existing account a supervisor
+  // merely linked is never theirs to reset.
+  createdBySupervisorId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+
+  // Stored in every session at sign-in (Config/passport.js). Raising it, on
+  // a password reset or change, signs the account out everywhere else.
+  sessionVersion: { type: Number, default: 0 },
+
   // Paid supervisor access (Services/billing.js, Services/entitlements.js).
   // Only ever written by a verified PayFast payment, the migration script or
   // a site admin — never from a request body.

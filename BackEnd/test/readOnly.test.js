@@ -22,6 +22,12 @@ const ALLOWED_WHILE_READ_ONLY = new Set([
   "post /supervisees/:id/reset-password",
   "delete /shares/:shareId",
   "post /supervisees/:id/archive",
+  // Withdrawing an invitation only reduces what the supervisor can reach.
+  "delete /invites/:inviteId",
+  // The invited account answering, not the supervisor (needs no plan).
+  "post /invites/view",
+  "post /invites/accept",
+  "post /invites/decline",
 ]);
 
 /** Every non-GET supervisor route the router actually defines. */

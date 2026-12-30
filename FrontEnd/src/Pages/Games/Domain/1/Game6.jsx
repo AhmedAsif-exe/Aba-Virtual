@@ -5,6 +5,7 @@ import { buildSummaryUI } from "./SummaryUI";
 import { getDimOverlayStyle } from "./GameTheme";
 import { QUESTIONS_PER_RUN } from "./GameConfig";
 import GameLoadingScreen from './GameLoadingScreen';
+import { premiumAsset } from './premiumAssets';
 
 // Use QuestionUtils for dataset and preloading
 import {
@@ -168,7 +169,7 @@ const GameBoard = styled(Paper)(({ theme }) => ({
   maxWidth: "1000px",
   minWidth: "280px",
   aspectRatio: "4/3",
-  backgroundImage: "url(/Games/backgrounds/hospital.jpg)",
+  backgroundImage: `url(${premiumAsset('hospital.jpg')})`,
   backgroundSize: "cover",
   backgroundPosition: "center",
   borderRadius: "16px",

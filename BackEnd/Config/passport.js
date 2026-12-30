@@ -5,12 +5,25 @@ const User = require("../Schema/User");
 
 module.exports = (passport) => {
   // Serialize user
-  passport.serializeUser((user, done) => done(null, user.id));
+  // The session keeps the account's sessionVersion from sign-in; a password
+  // reset or change raises it, which ends every older session.
+  passport.serializeUser((user, done) => done(null, { id: user.id, v: user.sessionVersion || 0 }));
 
   // Deserialize user
-  passport.deserializeUser(async (id, done) => {
-    const user = await User.findById(id);
-    done(null, user);
+  passport.deserializeUser(async (stored, done) => {
+    try {
+      // Sessions from before sessionVersion stored the bare id (version 0).
+      const id = typeof stored === "string" ? stored : stored?.id;
+      const version = typeof stored === "string" ? 0 : Number(stored?.v) || 0;
+      if (typeof id !== "string" || !/^[a-f0-9]{24}$/i.test(id)) return done(null, false);
+      const user = await User.findById(id);
+      // A deleted account's old session, or one from before a password
+      // reset, simply isn't signed in.
+      if (!user || (user.sessionVersion || 0) !== version) return done(null, false);
+      done(null, user);
+    } catch (err) {
+      done(err);
+    }
   });
 
   // Local Strategy (manual login)
@@ -18,23 +31,33 @@ module.exports = (passport) => {
     new LocalStrategy(
       { usernameField: "email", passwordField: "password" },
       async (email, password, done) => {
-        const user = await User.findOne({ email });
+        try {
+          // Strings only: an object here would become a query operator.
+          if (typeof email !== "string" || typeof password !== "string") {
+            return done(null, false, { message: "Invalid email or password" });
+          }
+          const user = await User.findOne({ email: email.trim() });
 
-        if (!user) {
-          return done(null, false, { message: "User not found" });
+          // One message for an unknown email and a wrong password, so the
+          // form can't be used to find out who has an account.
+          if (!user) {
+            return done(null, false, { message: "Invalid email or password" });
+          }
+
+          if (!user.password) {
+            return done(null, false, {
+              message:
+                "This account uses Google login. Please use Google to sign in.",
+            });
+          }
+
+          const isMatch = await bcrypt.compare(password, user.password);
+          return isMatch
+            ? done(null, user)
+            : done(null, false, { message: "Invalid email or password" });
+        } catch (err) {
+          return done(err);
         }
-
-        if (!user.password) {
-          return done(null, false, {
-            message:
-              "This account uses Google login. Please use Google to sign in.",
-          });
-        }
-
-        const isMatch = await bcrypt.compare(password, user.password);
-        return isMatch
-          ? done(null, user)
-          : done(null, false, { message: "Invalid password" });
       }
     )
   );
